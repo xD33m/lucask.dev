@@ -1,9 +1,11 @@
 # Runs the site behind Traefik and the Cloudflare Tunnel.
-# SITE_HOST=preview.lucask.dev starts it under another name for a test.
+#
+# The rule is a HostRegexp on purpose. cloudflare-companion reads Host(`...`) rules and would point every DNS record
+# of that name at the tunnel. For lucask.dev that includes the MX and SPF records, so mail would stop arriving.
 services:
-  lucask-dev:
+  lucask-website:
     image: ghcr.io/xd33m/lucask.dev:latest
-    container_name: lucask-dev
+    container_name: lucask-website
     restart: unless-stopped
     networks:
       - web
@@ -21,12 +23,12 @@ services:
           memory: 64M
     labels:
       - "traefik.enable=true"
-      - "traefik.http.routers.lucask-dev.entrypoints=https"
-      # An explicit host, so that cloudflare-companion creates the DNS record.
-      - "traefik.http.routers.lucask-dev.rule=Host(`${SITE_HOST:-lucask.dev}`)"
+      - "traefik.docker.network=web"
+      - "traefik.http.routers.lucask-website.entrypoints=https"
+      - "traefik.http.routers.lucask-website.rule=HostRegexp(`^lucask\\.dev$$`)"
       # Not `secured`: that chain tells search engines not to index the page.
-      - "traefik.http.routers.lucask-dev.middlewares=secured-relaxed@file"
-      - "traefik.http.services.lucask-dev.loadbalancer.server.port=8080"
+      - "traefik.http.routers.lucask-website.middlewares=rate-limit@file,relaxed-security-headers@file,compress@file,crowdsec-bouncer@file"
+      - "traefik.http.services.lucask-website.loadbalancer.server.port=8080"
 
 networks:
   web:
