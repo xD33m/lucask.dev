@@ -26,16 +26,18 @@ The names of the homelab containers and of the header pins come from the lists i
 
 The site runs in my [homelab](https://github.com/xD33m/homelab), behind a Cloudflare Tunnel and Traefik. Every push to `master` builds, tests and publishes `ghcr.io/xd33m/lucask.dev` for amd64 and arm64.
 
-First start:
+On the server, `compose.yaml` lies in `raspberry-docker-files/lucask-website/docker-compose.yml`. Update:
 
-1. Make the package public in its settings on GitHub, or run `docker login ghcr.io` on the server.
-2. Copy `compose.yaml` to the server and try the site under another name: `SITE_HOST=preview.lucask.dev docker compose up -d`.
-3. Add `lucask.dev` as a public hostname of the tunnel, with the same settings as `*.lucask.dev`. The wildcard does not cover the bare domain.
-4. Run `docker compose up -d`. This moves the live domain: cloudflare-companion points the DNS record of `lucask.dev` at the tunnel instead of Firebase. Check `/privacy`, `/tos` and `/delete-account`, which the stores link to.
+```sh
+docker compose pull && docker compose up -d
+```
 
-Update: `docker compose pull && docker compose up -d`.
+What the domain needs, already set up:
 
-To go back, stop the container and restore the old DNS record of `lucask.dev`, so note it before step 4. The cloud functions in `functions/` stay on Firebase.
+- `lucask.dev` is a public hostname of the tunnel, with the same settings as `*.lucask.dev`. The wildcard does not cover the bare domain.
+- The DNS record of `lucask.dev` is a proxied CNAME to the tunnel, set by hand. **Do not use a `Host()` rule for it in `compose.yaml`:** cloudflare-companion would then rewrite every record of that name, including MX and SPF, and mail would stop arriving.
+
+To go back to Firebase Hosting, turn that CNAME into an A record to `199.36.158.100`, not proxied. The cloud functions in `functions/` stay on Firebase.
 
 ## Still pictures
 
