@@ -39,9 +39,10 @@
 			<p>This section describes the Watchtime Tracker browser extension. It uses no cookies.</p>
 			<h3>What the extension reads</h3>
 			<p>On youtube.com and twitch.tv, the extension reads which video or stream is playing: its channel, its length, and whether it is playing. From version 3.1.0 it does the same on kick.com, but only if you turn Kick on and allow access.</p>
-			<p>From version 3.1.0 you can exclude a YouTube account from counting. To recognize the account, the extension keeps a code calculated from its id, and the address of its profile picture, in your browser. Neither is uploaded.</p>
+			<p>From version 3.1.0 the extension also reads which account is signed in on youtube.com, so that you can exclude it from counting. It keeps a code calculated from the account&#x27;s id, and the address of its profile picture, in your browser, also if you exclude no account. Neither is uploaded.</p>
 			<h3>What stays in your browser</h3>
 			<p>The extension stores your watch time per day and per channel in your browser. If you continue as a guest, it is not uploaded. A guest only gets a random user id from Google Firebase, without a name or an e-mail address. The extension also loads the list of supporters and news about the Android app from Firebase, so Google sees your IP address.</p>
+			<p>If you use the sync of your browser, the browser copies a few small entries of the extension to your other browsers through its maker, for example Google or Mozilla: the id of your account or guest, your answer about reports, and whether you have seen the note about the Android app. Your watch time is not among them.</p>
 			<h3>With an account</h3>
 			<p>If you sign in, your e-mail address and your watch time per day and per channel are stored in Google Firebase, so you see it in all your browsers and in the Android app. With it, the extension stores a random id of the installation. If you sign in with Google, Firebase can also receive the name and the profile picture of your Google account. Titles of what you watched are not uploaded. The data is transferred encrypted.</p>
 			<h3>How the data is used</h3>
@@ -60,7 +61,7 @@
 			<p>With the notification access you grant, the app reads which video or stream the YouTube, Twitch and Kick apps, including modified YouTube apps, are playing: title, channel, whether it is playing or paused, and its length. It reads this only from the media controls of those apps. It never reads the content of your notifications and looks at no other app.</p>
 			<p>If you install an optional add-on for a modified YouTube app, that add-on tells the app when a Short starts and stops playing, with the Short&#x27;s id. Nothing else is received from it.</p>
 			<h3>What stays on your phone</h3>
-			<p>The app stores your watch time per day and per channel, and a short log of what played and of tracking errors, on your phone. Without an account none of it leaves the phone, with one exception: channel names are looked up, see <a href="#channel-pictures">Channel pictures</a>. The phone&#x27;s backup to your Google account is turned off for this data.</p>
+			<p>The app stores your watch time per day and per channel, and a short log of what played and of tracking errors, on your phone. Without an account none of it leaves the phone, with two exceptions: channel names are looked up, see <a href="#channel-pictures">Channel pictures</a>, and counts of tracking errors are sent if you turn that on, see <a href="#problem-reports">Problem reports</a>. The phone&#x27;s backup to your Google account is turned off for this data.</p>
 			<h3 id="channel-pictures">Channel pictures</h3>
 			<p>To show the pictures of channels on the phone, the app looks up the channel&#x27;s name on youtube.com and twitch.tv, without your account and without any other data about you. Like every web server, these sites see your IP address. You can switch this off in Settings. On a TV, and for Kick, the app looks up no pictures.</p>
 			<h3>With an account</h3>
@@ -76,7 +77,7 @@
 			<h2>Google Analytics</h2>
 			<p><strong>Extension for Chrome, Edge and other Chromium browsers, version 3.1.0 and later:</strong> If you agree, the extension tells us when counting no longer works on a site. The report goes through Google Analytics and contains only the name of the site (YouTube, Twitch or Kick) and a random number that is new for every report. It contains no account, no channel and no watch time, and it is not used for ads. Like every web server, Google sees your IP address when the report is sent. You can turn the reports off at any time in the extension&#x27;s Settings.</p>
 			<p><strong>Firefox extension, version 3.1.0 and later:</strong> It sends nothing to Google Analytics.</p>
-			<p><strong>Browser extension, versions before 3.1.0:</strong> If you agreed, the extension sends usage events to Google Analytics, for example that watch time was saved, together with an id of your account or browser. Google uses the data collected to track and monitor the use of our service. This data is shared with other Google services. Google may use the collected data to contextualize and personalize the ads of its own advertising network. Updating the extension ends this.</p>
+			<p><strong>Browser extension, versions before 3.1.0:</strong> If you agreed, the extension sends usage events to Google Analytics, for example that watch time was saved, together with an id of your account or browser. Google uses the data collected to track and monitor the use of our service. This data is shared with other Google services. Google may use the collected data to contextualize and personalize the ads of its own advertising network. Updating the extension to version 3.1.0 or later ends this. If you agreed before the update, your answer also applies to the reports of the new version, until you turn them off in Settings.</p>
 			<p><strong>Android app:</strong> See <a href="#problem-reports">Problem reports</a>.</p>
 			</section>
 			<h2>The websites</h2>
@@ -85,7 +86,7 @@
 			<p>Google stores and processes data for us with Firebase (accounts and synced watch time) and Google Analytics (the reports described above). Google can also process data outside the European Union, for example in the USA. More about this: <a href="https://policies.google.com/privacy">Google&#x27;s privacy policy</a> and <a href="https://firebase.google.com/support/privacy">Privacy and Security in Firebase</a>.</p>
 			<p>Nobody else receives your data from us, except where this policy says so or the law requires it. If you write us an e-mail, we use your address only to answer you.</p>
 			<h2>How long data is kept</h2>
-			<p>Data on your device stays there until you delete it or remove the extension or the app. Data of an account is kept until you delete the account. No storage is completely secure, but we protect the data in Firebase so that no other user can read it. As the operator, we could technically see it.</p>
+			<p>Data on your device stays there until you delete it or remove the extension or the app. Data of an account is kept until you delete the account. The random id of a guest can stay in Firebase after you remove the extension. Entries of supporters are kept until you ask us to remove them. No storage is completely secure, but we protect the data in Firebase so that no other user can read it. As the operator, we could technically see it.</p>
 			<h2>Your rights</h2>
 			<p>We process the data of your account because the account cannot work without it (Art. 6(1)(b) GDPR), reports about problems only with your consent (Art. 6(1)(a) GDPR), and the rest because we have a legitimate interest in a working and secure service (Art. 6(1)(f) GDPR).</p>
 			<p>You have the right to:</p>
