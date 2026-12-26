@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+
+const read = (path) => readFileSync(new URL(`../build/${path}`, import.meta.url), 'utf8');
+const home = read('index.html');
+
+test('the pages linked from the stores and from Google Play exist', () => {
+	assert.match(read('privacy.html'), /<h1>Privacy Policy<\/h1>/);
+	assert.match(read('privacy.html'), /<section id="android">/);
+	assert.match(read('tos.html'), /<h1>Terms of Service<\/h1>/);
+	assert.match(read('delete-account.html'), /Delete my Watchtime Tracker account/);
+});
+
+test('every link inside the page has a target', () => {
+	for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.match(home, new RegExp(`id="${id}"`), id);
+});
+
+test('every section has a camera view and still pictures', () => {
+	const scene = readFileSync(new URL('../src/scene/index.js', import.meta.url), 'utf8');
+	const views = [...home.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
+	assert.equal(views.length, 10);
+	for (const view of views) {
+		assert.match(scene, new RegExp(`\\t${view}: \\{`), view);
+		for (const size of ['wide', 'tall']) {
+			assert.ok(existsSync(new URL(`../build/posters/${view}-${size}.webp`, import.meta.url)), `${view}-${size}`);
+		}
+	}
+});

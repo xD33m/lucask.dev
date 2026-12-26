@@ -1,0 +1,33 @@
+# Runs the site behind Traefik and the Cloudflare Tunnel.
+# SITE_HOST=preview.lucask.dev starts it under another name for a test.
+services:
+  lucask-dev:
+    image: ghcr.io/xd33m/lucask.dev:latest
+    container_name: lucask-dev
+    restart: unless-stopped
+    networks:
+      - web
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    deploy:
+      resources:
+        limits:
+          cpus: '0.5'
+          memory: 64M
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.lucask-dev.entrypoints=https"
+      # An explicit host, so that cloudflare-companion creates the DNS record.
+      - "traefik.http.routers.lucask-dev.rule=Host(`${SITE_HOST:-lucask.dev}`)"
+      # Not `secured`: that chain tells search engines not to index the page.
+      - "traefik.http.routers.lucask-dev.middlewares=secured-relaxed@file"
+      - "traefik.http.services.lucask-dev.loadbalancer.server.port=8080"
+
+networks:
+  web:
+    external: true
