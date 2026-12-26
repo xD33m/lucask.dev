@@ -45,7 +45,7 @@ export function lamp(color) {
 
 /** A laser marking on top of a package, a shade lighter than the plastic. */
 export function marking(lines, w, d, color = '#8f9a98') {
-	const k = 512 / Math.max(w, d);
+	const k = 1024 / Math.max(w, d);
 	const ctx = canvas(Math.round(w * k), Math.round(d * k), (c, cw, ch) => {
 		c.fillStyle = color;
 		const size = Math.min(ch / (lines.length * 1.55 + 0.7), cw / (Math.max(...lines.map((l) => l.length)) * 0.74));
