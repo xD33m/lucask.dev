@@ -12,8 +12,8 @@ npm test         # checks the build
 | File | What it does |
 |---|---|
 | `index.html` | all texts and links, readable without JavaScript |
-| `src/main.js` | scroll position, buttons, and the choice between 3D and still pictures |
-| `src/scene/index.js` | light, camera views per section, quality steps |
+| `src/main.js` | scroll position, pointer and buttons, and the choice between 3D and still pictures |
+| `src/scene/index.js` | light, camera views per section, touch, preloading, quality steps |
 | `src/scene/board.js` | the board: processor, traces, sockets, header pins, small parts |
 | `src/scene/stations.js` | one model per project |
 | `src/scene/parts.js`, `kit.js`, `traces.js` | electronic parts, materials and shapes, glowing traces |

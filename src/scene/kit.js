@@ -17,6 +17,12 @@ export const COLOR = {
 	mint: '#b4ddd4',
 };
 
+/** Where the pointer touches the board, and the ring that runs outwards from a click. Loose parts hop there. */
+export const TOUCH = {
+	uTouch: { value: new THREE.Vector3(0, 0, 0) }, // x, z, strength
+	uWave: { value: new THREE.Vector4(0, 0, 0, 0) }, // x, z, radius, strength
+};
+
 /**
  * Adds fine irregularities to a surface: uneven gloss, a slight grain in the relief and, with `dirt`, faint wear.
  * It is computed from the position, so it needs no texture and never repeats.
@@ -25,11 +31,20 @@ export function finish(mat, { gloss = 0.35, relief = 0.02, scale = 2.2, dirt = 0
 	const own = mat.onBeforeCompile;
 	mat.onBeforeCompile = (shader, renderer) => {
 		own?.call(mat, shader, renderer);
+		Object.assign(shader.uniforms, TOUCH);
 		shader.vertexShader = shader.vertexShader
-			.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;')
+			.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;\nattribute float aLoose;\nuniform vec3 uTouch;\nuniform vec4 uWave;')
 			.replace(
 				'#include <project_vertex>',
-				`#include <project_vertex>
+				`#ifdef USE_INSTANCING
+				{
+					vec2 at = (modelMatrix * vec4(instanceMatrix[3].xyz, 1.)).xz;
+					vec2 d = at - uTouch.xy;
+					float ring = (distance(at, uWave.xy) - uWave.z) / 5.;
+					transformed.y += aLoose * (exp(-dot(d, d) / 22.) * uTouch.z * 1.5 + exp(-ring * ring) * uWave.w * 4.);
+				}
+				#endif
+				#include <project_vertex>
 				vSpot = transformed;
 				#ifdef USE_INSTANCING
 					vSpot += instanceMatrix[3].xyz * 1.37;
@@ -142,6 +157,15 @@ export function extrude(shape, depth, bevel = 0.12, curveSegments = 12) {
 export const slab = (w, h, d, r, bevel = 0.2) => extrude(roundedRect(w, d, r), h, bevel).rotateX(-Math.PI / 2);
 
 /** Turns a profile of [radius, height] points around the y axis. */
+/** An invisible box that reacts to the pointer. The handlers get the point in the coordinates of their station. */
+export function zone(w, h, d, x, y, z, handlers) {
+	const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d));
+	m.position.set(x, y, z);
+	m.visible = false;
+	Object.assign(m.userData, handlers);
+	return m;
+}
+
 export const lathe = (profile, segments = 64) =>
 	new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), segments);
 
@@ -278,12 +302,13 @@ export function instances(geometry, mat, count) {
 	return m;
 }
 
-/** Repeats a part made of several materials. `layers` is [[geometry, material], …], `spots` is [[x, z, turn, y], …]. */
-export function repeat(layers, spots) {
+/** Repeats a part made of several materials. `layers` is [[geometry, material], …], `spots` is [[x, z, turn, y], …]. Parts with `loose` hop when touched. */
+export function repeat(layers, spots, loose = 0) {
 	const group = new THREE.Group();
 	for (const [geometry, mat] of layers) {
 		const m = instances(geometry, mat, spots.length);
 		spots.forEach(([x, z, ry = 0, y = 0], i) => place(m, i, x, y, z, { ry }));
+		if (loose) geometry.setAttribute('aLoose', new THREE.InstancedBufferAttribute(new Float32Array(spots.length).fill(loose), 1));
 		group.add(m);
 	}
 	return group;
