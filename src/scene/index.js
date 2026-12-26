@@ -391,15 +391,21 @@ export async function createScene({ host, tools, stacks, still }) {
 		},
 		/** Steps the quality down when frames keep taking too long. Returns false if even the last step is too slow. */
 		watchSpeed(ms) {
+			// Browsers slow down windows in the background, which says nothing about the device.
+			if (!document.hasFocus()) {
+				times = [];
+				sum = 0;
+				return true;
+			}
 			times.push(ms);
 			sum += ms;
-			if (times.length < 60 && (sum < 4000 || times.length < 8)) return true;
+			if (times.length < 60 && (sum < 3000 || times.length < 4)) return true;
 			const typical = times.sort((x, y) => x - y)[times.length >> 1];
 			times = [];
 			sum = 0;
 			if (typical < 22) return true;
 			if (level === QUALITY.length - 1) return typical < 70;
-			level = Math.min(level + (typical > 60 ? 2 : 1), QUALITY.length - 1);
+			level = typical > 200 ? QUALITY.length - 1 : Math.min(level + (typical > 60 ? 2 : 1), QUALITY.length - 1);
 			applyQuality();
 			return true;
 		},

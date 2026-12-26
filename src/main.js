@@ -99,8 +99,9 @@ async function start() {
 	};
 
 	if (query.has('capture')) {
-		// scripts/posters.mjs draws single frames through this.
+		// scripts/posters.mjs draws single frames through this. It also serves to time frames by hand.
 		root.classList.add('ready');
+		window.scene = scene;
 		window.draw = (view, { type = 'image/webp', centered = false } = {}) => {
 			const seconds = 4;
 			const s = { from: view, to: view, t: view === 'contact' ? 1 : 0, centered, snap: true };
