@@ -3,7 +3,8 @@ import { N8AOPostPass } from 'n8ao';
 import {
 	BloomEffect, DepthOfFieldEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
-import { createBoard } from './board.js';
+import { CHIP, createBoard } from './board.js';
+import { Rig } from './camera.js';
 import { COLOR, TOUCH, clamp, ease, mix, smooth } from './kit.js';
 import { createStations } from './stations.js';
 
@@ -14,7 +15,10 @@ import { createStations } from './stations.js';
  * `tall` replaces the view on tall screens.
  */
 const VIEWS = {
-	intro: { from: [-19, 47, 38], to: [-28, 3, -4], size: [42, 40], side: 0.17 },
+	home: {
+		from: [54, 172, 164], to: [-2, 0, 2], size: [240, 176], side: 0.075, free: 0.88, lift: 0.035,
+		tall: { from: [150, 215, 95], to: [8, 0, -4], size: [190, 0], side: 0, lift: 0.13 },
+	},
 	watchtime: { from: [54, 62, -4], to: [40, 4, -40], size: [48, 34], side: 0.2 },
 	jobs: { from: [26, 56, 34], to: [38, 3, -7], size: [70, 30], side: 0.2 },
 	homelab: { from: [50, 42, 106], to: [54, 6, 38], size: [62, 44], side: 0.2 },
@@ -23,11 +27,21 @@ const VIEWS = {
 	chat: { from: [-104, 25, 55], to: [-82, 9, -2], size: [48, 34], side: 0.2 },
 	stack: { from: [3, 40, -14], to: [-39, 1, -52], size: [52, 36], side: 0.16 },
 	more: { from: [-58, 92, -10], to: [-60, 0, -34], size: [70, 50], side: 0 },
-	contact: {
-		from: [54, 172, 164], to: [-4, 0, 20], size: [246, 176], side: 0,
-		tall: { from: [150, 215, 95], to: [2, 0, 2], size: [178, 0], side: 0, lift: 0.1 },
-	},
+	contact: { from: [-19, 47, 38], to: [-28, 3, -4], size: [42, 40], side: 0.17 },
 };
+
+/** The printed frame of every project: x from, x to, z from, z to. In the overview all of it can be clicked. */
+const AREAS = {
+	watchtime: [18, 62, -60, -20],
+	jobs: [0, 76, -18, 7],
+	homelab: [26, 81, 18, 64],
+	imax: [-24, 22, 23, 64],
+	westwing: [-76, -29, 25, 62],
+	chat: [-105, -60, -18, 19],
+};
+
+/** Zooming out of a section past this share of the overview distance leaves it. */
+const LEAVE = 0.6;
 
 const LENS = 30;
 /** From best to fastest. A slow device steps down until the picture runs smoothly. */
@@ -145,13 +159,11 @@ export async function createScene({ host, tools, stacks, still }) {
 	composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })));
 	composer.addPass(new EffectPass(camera, new SMAAEffect()));
 
-	const [eye, target, a, b] = [0, 0, 0, 0].map(() => new THREE.Vector3());
+	const [target, a] = [new THREE.Vector3(), new THREE.Vector3()];
 	const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
-	/** What the camera shows now. It glides after the place that the scroll position asks for. */
-	const now = { eye: new THREE.Vector3(), target: new THREE.Vector3(), right: 0, lift: 0, open: 0, fresh: true };
-	/** Turned by dragging. */
-	const orbit = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, held: false };
-	const arm = new THREE.Spherical();
+	const rig = new Rig();
+	let view = 'home';
+	let held = false; // the visitor is dragging
 	const frustum = new THREE.Frustum();
 	const sphere = new THREE.Sphere();
 	const matrix = new THREE.Matrix4();
@@ -179,68 +191,49 @@ export async function createScene({ host, tools, stacks, still }) {
 		height = host.clientHeight;
 		camera.aspect = width / height;
 		applyQuality();
+		rig.home = pose('home');
+		if (!rig.moved) rig.fly(pose(view), true);
 	}
 
 	/** Backs the camera off until the view's subject fits the free part of the screen. */
 	function distance(view, base) {
 		const tall = camera.aspect < 1;
 		const t = Math.tan(THREE.MathUtils.degToRad(LENS / 2)) * 2;
-		const freeWidth = tall || !view.side ? 0.94 : 0.58;
+		const freeWidth = view.free ?? (tall || !view.side ? 0.94 : 0.58);
 		const freeHeight = tall && view.side ? 0.5 : 0.84;
 		const need = Math.max(view.size[0] / (camera.aspect * freeWidth), view.size[1] / freeHeight) / t;
 		return Math.max(need / base, 0.62);
 	}
 
-	function pose(name, outEye, outTarget) {
-		const v = (camera.aspect < 1 && VIEWS[name].tall) || VIEWS[name];
-		outTarget.fromArray(v.to);
-		outEye.fromArray(v.from).sub(outTarget);
-		outEye.multiplyScalar(distance(v, outEye.length())).add(outTarget);
-		return v;
+	/** The place of a section's camera, for the present shape of the window. */
+	function pose(name, centered) {
+		const tall = camera.aspect < 1;
+		const v = (tall && VIEWS[name].tall) || VIEWS[name];
+		const arm = new THREE.Vector3().fromArray(v.from).sub(a.fromArray(v.to));
+		const { radius, phi, theta } = new THREE.Spherical().setFromVector3(arm);
+		return {
+			x: a.x, y: a.y, z: a.z,
+			yaw: theta, pitch: phi, zoom: Math.log(radius * distance(v, radius)),
+			right: tall || centered ? 0 : v.side,
+			lift: v.lift ?? (tall && v.side ? 0.22 : 0),
+		};
 	}
 
 	/**
-	 * `from` and `to` are section names, `t` the way between them. `snap` shows the place at once instead of gliding there.
 	 * `motion` is the time step of the models. It is 0 while they stand still for visitors who prefer less motion.
+	 * `fresh` draws a single frame that does not build on the one before.
 	 */
-	function frame(shot, time, dt, motion = dt) {
-		const v1 = pose(shot.from, a, eye);
-		target.copy(eye);
-		eye.copy(a);
-		const v2 = pose(shot.to, a, b);
-		const t = shot.t;
-		eye.lerp(a, t).y += Math.sin(t * Math.PI) * Math.min(target.distanceTo(b) * 0.18, 20);
-		target.lerp(b, t);
-		const tall = camera.aspect < 1;
-		const lift = (v) => v.lift ?? (v.side ? 0.22 : 0);
-		const right = tall || shot.centered ? 0 : mix(v1.side, v2.side, t);
-		const up = tall ? mix(lift(v1), lift(v2), t) : 0;
-		const day = shot.to === 'contact' ? smooth(0.35, 1, t) : 0;
-
-		const pull = shot.snap || still || now.fresh ? 1 : 1 - Math.exp(-7.5 * dt);
-		now.fresh = false;
-		now.eye.lerp(eye, pull);
-		now.target.lerp(target, pull);
-		now.right = mix(now.right, right, pull);
-		now.lift = mix(now.lift, up, pull);
-		now.open = mix(now.open, day, pull);
-		const { open } = now;
-
-		if (!orbit.held) {
-			orbit.toYaw = ease(orbit.toYaw, 0, 1.6, dt);
-			orbit.toPitch = ease(orbit.toPitch, 0, 1.6, dt);
-		}
-		orbit.yaw = ease(orbit.yaw, orbit.toYaw, 14, dt);
-		orbit.pitch = ease(orbit.pitch, orbit.toPitch, 14, dt);
+	function frame(time, dt, motion = dt, { fresh, warm } = {}) {
+		rig.update(dt);
 		pointer.sx = ease(pointer.sx, pointer.x, 5, dt);
 		pointer.sy = ease(pointer.sy, pointer.y, 5, dt);
-		arm.setFromVector3(a.copy(now.eye).sub(now.target));
-		const reach = arm.radius;
-		arm.theta += orbit.yaw + pointer.sx * 0.07;
-		arm.phi = clamp(arm.phi + orbit.pitch - pointer.sy * 0.045, 0.12, 1.42);
-		camera.position.setFromSpherical(arm).add(now.target);
-		camera.lookAt(now.target);
-		camera.setViewOffset(width, height, -now.right * width, now.lift * height, width, height);
+		const reach = rig.distance;
+		const open = smooth(0.55, 0.85, rig.share);
+		target.set(rig.now.x, rig.now.y, rig.now.z);
+		const pitch = clamp(rig.now.pitch - pointer.sy * 0.03, 0.08, 1.42);
+		camera.position.setFromSphericalCoords(reach, pitch, rig.now.yaw + pointer.sx * 0.045).add(target);
+		camera.lookAt(target);
+		camera.setViewOffset(width, height, -rig.now.right * width, rig.now.lift * height, width, height);
 		camera.updateMatrixWorld();
 		frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 
@@ -250,26 +243,25 @@ export async function createScene({ host, tools, stacks, still }) {
 		scene.fog.far = reach * 3.1 + open * 700;
 
 		const spread = clamp(reach * 0.62, 48, 150);
-		key.target.position.copy(now.target);
-		key.position.set(now.target.x - 66, 104, now.target.z + 40);
+		key.target.position.copy(target);
+		key.position.set(target.x - 66, 104, target.z + 40);
 		const s = key.shadow.camera;
 		if (Math.abs(s.right - spread) > 1) {
 			Object.assign(s, { left: -spread, right: spread, top: spread, bottom: -spread, near: 10, far: 330 });
 			s.updateProjectionMatrix();
 		}
 
-		const focus = t < 0.5 ? shot.from : shot.to;
-		board.update(time, dt, focus, focus === 'intro' ? 0.8 : open);
+		board.update(time, dt, marked ?? over ?? view, view === 'contact' ? 0.8 : open * 0.7);
 		for (const [name, station] of Object.entries(stations)) {
 			// a little larger than the station, so that shadows from outside the picture stay
 			sphere.center.copy(station.group.position).setY(8);
 			sphere.radius = 42;
-			station.group.visible = shot.warm || frustum.intersectsSphere(sphere);
+			station.group.visible = warm || frustum.intersectsSphere(sphere);
 			if (station.group.visible) station.update(time, name === 'watchtime' ? dt : motion);
 		}
 		feel(dt);
 		// The lamp stands still, so shadows that are one frame old look the same and save a third of the work.
-		renderer.shadowMap.needsUpdate = shot.snap || count++ % 2 === 0;
+		renderer.shadowMap.needsUpdate = fresh || count++ % 2 === 0;
 		floor.material.color.copy(scene.background).multiplyScalar(mix(0.75, 0.95, open));
 		scene.environmentIntensity = mix(0.85, 0.6, open);
 		vignette.darkness = mix(0.55, 0.15, open);
@@ -284,12 +276,14 @@ export async function createScene({ host, tools, stacks, still }) {
 	const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 	const spot = new THREE.Vector3();
 	const zones = [
-		...board.zones.map((m) => ({ m, name: null, group: board.group })),
+		...board.zones.map((m, i) => ({ m, name: ['contact', 'stack'][i], group: board.group })),
 		...Object.entries(stations).flatMap(([name, s]) => s.zones.map((m) => ({ m, name, group: s.group }))),
 	];
 	const boxes = zones.map((z) => z.m);
 	const finger = { x: 0, y: 0, on: false };
 	let hovered = null;
+	let over = null; // the section that a click would open
+	let marked = null; // the same, from a label
 	let ripple = 9;
 
 	/** Finds what is under the pointer. Only invisible boxes are tested, so this costs next to nothing. */
@@ -302,12 +296,34 @@ export async function createScene({ host, tools, stacks, still }) {
 		return { ...zone, point: zone.group.worldToLocal(hit.point.clone()) };
 	}
 
+	/** The section that lies under the pointer, if it is not the open one. */
+	function section(hit) {
+		let name = hit?.name;
+		if (!hit && view === 'home' && ray.ray.intersectPlane(ground, spot)) {
+			const { x, z } = spot;
+			name = Object.keys(AREAS).find((key) => {
+				const [x1, x2, z1, z2] = AREAS[key];
+				return x > x1 && x < x2 && z > z1 && z < z2;
+			});
+		}
+		return name && name !== view ? name : null;
+	}
+
+	/** The point under a place on the screen, on a model or on the board. */
+	function under(x, y) {
+		Object.assign(finger, { x, y });
+		const hit = aim();
+		if (hit) return spot.copy(hit.point).add(hit.group.position);
+		return ray.ray.intersectPlane(ground, spot);
+	}
+
 	/** Passes the pointer on to the models and to the loose parts on the board. */
 	function feel(dt) {
-		const hit = finger.on && !orbit.held ? aim() : null;
+		const hit = finger.on && !held ? aim() : null;
 		if (hovered && hovered.m !== hit?.m) hovered.m.userData.hover(null);
 		hit?.m.userData.hover(hit.point);
 		hovered = hit;
+		over = finger.on && !held ? section(hit) : null;
 		const { uTouch, uWave } = TOUCH;
 		const onBoard = finger.on && !hit && ray.ray.intersectPlane(ground, spot);
 		if (onBoard) uTouch.value.set(ease(uTouch.value.x, spot.x, 18, dt), ease(uTouch.value.y, spot.z, 18, dt), uTouch.value.z);
@@ -322,7 +338,7 @@ export async function createScene({ host, tools, stacks, still }) {
 
 	/**
 	 * Hands every shader, texture and shape to the graphics card while the still picture is showing.
-	 * Otherwise that happens when a model first comes into view, and the scrolling stops for it.
+	 * Otherwise that happens when a model first comes into view, and the camera stops for it.
 	 */
 	const culled = [];
 	const textures = new Set();
@@ -338,7 +354,7 @@ export async function createScene({ host, tools, stacks, still }) {
 	renderer.setRenderTarget(composer.inputBuffer);
 	await renderer.compileAsync(scene, camera);
 	renderer.setRenderTarget(null);
-	frame({ from: 'intro', to: 'intro', t: 0, snap: true, warm: true }, 0, 0);
+	frame(0, 0, 0, { fresh: true, warm: true });
 	for (const o of culled) o.frustumCulled = true;
 
 	/** The latest frame times. The quality only drops when most of them are slow, not after a single hiccup. */
@@ -349,6 +365,20 @@ export async function createScene({ host, tools, stacks, still }) {
 		stations,
 		frame,
 		resize,
+		/** Opens a section. `stay` leaves the camera where the visitor has put it, `cut` skips the flight. */
+		go(name, { stay, cut, centered } = {}) {
+			view = name;
+			over = marked = null;
+			if (stay) rig.reframe(pose(name));
+			else rig.fly(pose(name, centered), cut || still);
+		},
+		get moved() {
+			return rig.moved;
+		},
+		/** True while the whole board is in view, in daylight. */
+		get far() {
+			return rig.share > 0.7;
+		},
 		setPointer(x, y) {
 			if (still) return;
 			pointer.x = x;
@@ -360,32 +390,57 @@ export async function createScene({ host, tools, stacks, still }) {
 			finger.on = x !== undefined;
 			if (finger.on) [finger.x, finger.y] = [x, y];
 		},
+		/** The section that a click would open. */
+		get over() {
+			return over;
+		},
+		/** Lights the traces of a section while its label is pointed at. */
+		mark(name) {
+			marked = name;
+		},
 		/** True if something that reacts to a click is under the pointer. */
 		get hot() {
-			return Boolean(hovered?.m.userData.press);
+			return Boolean(over ?? hovered?.m.userData.press);
 		},
-		/** Starts, continues and ends turning the view. */
+		/** The visitor starts or ends a drag. */
+		hold(on) {
+			held = on;
+		},
+		/** Turns the board, for a movement in pixels. */
 		turn(dx, dy) {
-			orbit.held = dx !== undefined;
-			if (!orbit.held) return;
-			orbit.toYaw = clamp(orbit.toYaw - dx * 0.005, -1.1, 1.1);
-			orbit.toPitch = clamp(orbit.toPitch - dy * 0.004, -0.5, 0.5);
+			rig.turn(-dx * 0.005, -dy * 0.004);
 		},
-		/** A click. Returns the name of the station whose main action it asks for. */
+		/** Moves the board along with the pointer, for a movement in pixels. */
+		pan(dx, dy) {
+			const unit = (2 * rig.distance * Math.tan(THREE.MathUtils.degToRad(LENS / 2))) / height;
+			rig.pan(-dx * unit, (dy * unit) / Math.max(Math.cos(rig.now.pitch), 0.35));
+		},
+		/** Zooms at a place on the screen, or at the middle. Returns true when the visitor has left the section that way. */
+		zoom(factor, x, y) {
+			rig.zoom(factor, x === undefined ? null : under(x, y));
+			return factor > 1 && view !== 'home' && Math.exp(rig.goal.zoom - rig.home.zoom) > LEAVE;
+		},
+		/**
+		 * A click. Returns the section to open, or the station whose main action it asks for.
+		 * In the overview every project opens. In a section its model answers.
+		 */
 		press(x, y) {
 			this.point(x, y);
 			const hit = aim();
-			const point = hit ? hit.point.clone().add(hit.group.position) : ray.ray.intersectPlane(ground, spot);
+			const open = section(hit);
+			if (open) return { open };
+			const point = under(x, y);
 			const answer = hit?.m.userData.press?.(hit.point);
 			if (point) {
 				TOUCH.uWave.value.set(point.x, point.z, 0, 1);
 				ripple = 0;
 			}
-			return answer === 'trigger' ? hit.name : null;
+			return { act: answer === 'trigger' ? hit.name : null, empty: !hit };
 		},
-		/** Where a point above a station lands on the screen, for the labels in the overview. */
+		/** Where a point above a section's place lands on the screen, for the labels. */
 		project(name) {
-			const p = a.copy(stations[name].group.position).setY(24);
+			const [x, z] = { contact: [CHIP.x, CHIP.z], stack: [-39, -61] }[name] ?? [stations[name].group.position.x, stations[name].group.position.z];
+			const p = a.set(x, stations[name] ? 24 : 9, z);
 			p.project(camera);
 			return [((p.x + 1) / 2) * width, ((1 - p.y) / 2) * height];
 		},
