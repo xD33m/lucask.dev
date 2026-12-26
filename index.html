@@ -3,10 +3,10 @@
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-		<title>Lucas Keller, full-stack developer</title>
+		<title>Lucas Keller, full-stack engineer</title>
 		<meta
 			name="description"
-			content="Lucas Keller is a full-stack developer from Stuttgart. He builds small self-hosted services, the pipelines that ship them to a Raspberry Pi, and AI features with a cost limit."
+			content="Lucas Keller is a full-stack engineer from Stuttgart. Software designed, shipped and run end to end: products with 10,000 users, AI pipelines with hard cost control, and the cloud platform underneath."
 		/>
 		<meta name="theme-color" content="#0b403b" />
 		<link rel="canonical" href="https://lucask.dev/" />
@@ -14,8 +14,8 @@
 		<link rel="icon" href="/favicon.ico" sizes="any" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://lucask.dev/" />
-		<meta property="og:title" content="Lucas Keller, full-stack developer" />
-		<meta property="og:description" content="My projects, wired up on one giant circuit board." />
+		<meta property="og:title" content="Lucas Keller, full-stack engineer" />
+		<meta property="og:description" content="Products with 10,000 users, AI pipelines and a private cloud platform, wired up on one giant circuit board." />
 		<meta property="og:image" content="https://lucask.dev/preview.jpg" />
 		<meta name="twitter:card" content="summary_large_image" />
 		<link rel="stylesheet" href="/src/styles.css" />
@@ -42,10 +42,10 @@
 		<main id="top">
 			<section class="scene intro" data-view="intro">
 				<div class="text">
-					<h1><span class="unseen">Lucas Keller, full-stack developer</span></h1>
+					<h1><span class="unseen">Lucas Keller, full-stack engineer</span></h1>
 					<p class="lead">
-						I build small self-hosted services, the pipelines that ship them to a Raspberry Pi, and AI features with a cost
-						limit.
+						I design, ship and run software end to end: products with 10,000 users, AI pipelines with hard cost control, and the
+						cloud platform underneath.
 					</p>
 					<p class="links">
 						<a class="button" href="#projects">Follow the traces</a>
@@ -58,8 +58,8 @@
 				<div class="text">
 					<h2>Watchtime Tracker</h2>
 					<p>
-						A browser extension that counts how long you watch YouTube and Twitch. About 10,000 people use it in Chrome, and I
-						have maintained it since 2020.
+						The analytics product for YouTube and Twitch viewers. 10,000 people rely on it to see where their time goes, and I have
+						owned it end to end since 2020: product, tracking engine, cloud sync and automated store releases.
 					</p>
 					<p class="live">
 						You have been on this page for <output id="time">0:00</output>. Every second lifts one pin.
@@ -77,11 +77,12 @@
 				<div class="text">
 					<h2>job-search</h2>
 					<p>
-						Collects job postings, merges duplicates and has a small language model pull out the facts. Plain code then scores
-						what is left, so only a handful reaches the morning notification.
+						An AI platform that reads the German job market every day. It pulls postings from many sources, merges duplicates, has
+						a language model extract the facts and ranks what is left, so only the best matches come through.
 					</p>
 					<p>
-						Every AI call has to reserve its cost first, against a hard monthly budget. Reading one posting costs about $0.0005.
+						Engineered for production: every AI call reserves its cost in a ledger before it runs, more than 10,700 automated test
+						cases guard each release, and a bad release rolls itself back.
 					</p>
 					<p class="tech">Python, FastAPI, SQLite, DeepSeek and Mistral, self-hosted runners</p>
 					<p class="links">
@@ -93,10 +94,10 @@
 
 			<section class="scene" id="homelab" data-view="homelab">
 				<div class="text">
-					<h2>homelab</h2>
+					<h2>Private cloud platform</h2>
 					<p>
-						One Raspberry Pi 4 runs about thirty containers: single sign-on, intrusion prevention, metrics, alerts, nightly
-						backups and my own apps. All public traffic comes in through a Cloudflare Tunnel, with no port forwarding.
+						My own production cloud, defined entirely as code. About thirty containers run behind a zero-open-ports edge, with
+						passkey single sign-on, intrusion prevention, full observability and nightly backups. This page is served from it.
 					</p>
 					<ul class="stacks" id="stacks" aria-label="The 17 Compose stacks in the public repository">
 						<li>traefik</li>
@@ -128,8 +129,8 @@
 				<div class="text">
 					<h2>imax-seats</h2>
 					<p>
-						Tells me as soon as a cinema publishes new IMAX showtimes. It watches the film page and the ticket shop behind it,
-						and reports only what it has not seen before.
+						Real-time release intelligence for IMAX. It looks past the cinema's film page into the ticketing system behind it, spots
+						new screenings days before the film page shows them, and alerts me while the best seats are still free.
 					</p>
 					<p class="tech">Python, pytest, Docker, Discord and ntfy</p>
 					<p class="links">
@@ -143,8 +144,8 @@
 				<div class="text">
 					<h2>westwing-notif</h2>
 					<p>
-						Watches prices in a furniture shop and sends a push message when one drops. It is a single static Go binary: the
-						image is about 7 MB and it idles at about 5 MB of memory.
+						Price intelligence, engineered to the last megabyte. One static Go binary watches the shop around the clock and pushes
+						an alert the moment a price drops, from a 7 MB image and about 5 MB of memory.
 					</p>
 					<p class="tech">Go, Docker from scratch, ntfy</p>
 					<p class="links">
@@ -158,8 +159,8 @@
 				<div class="text">
 					<h2>Floating Twitch Chat</h2>
 					<p>
-						Twitch hides the chat when you go fullscreen. This Chrome extension puts it back on top of the picture, with emotes
-						from Twitch, BTTV, FFZ and 7TV. No login needed, and it asks for one permission.
+						The feature Twitch left out: live chat floating over the fullscreen stream. It renders messages in real time with
+						emotes from four providers, needs no login and asks for a single permission.
 					</p>
 					<p class="tech">JavaScript, React, Manifest V3, Twitch IRC</p>
 					<p class="links">
@@ -171,10 +172,10 @@
 
 			<section class="scene stack" id="stack" data-view="stack">
 				<div class="text">
-					<h2>What I plug in</h2>
+					<h2>From browser to edge</h2>
 					<p>
-						I come from full-stack web development and am moving into automation, DevOps and AI engineering. These are the tools
-						on my header pins.
+						I work across the whole stack: interfaces, services, AI pipelines, and the infrastructure and automation that keep them
+						running. These are the tools on my header pins.
 					</p>
 					<ul class="tools" id="tools">
 						<li>TypeScript</li>
@@ -189,7 +190,7 @@
 						<li>Docker</li>
 						<li>GitHub Actions</li>
 						<li>Linux</li>
-						<li>Raspberry Pi</li>
+						<li>ARM64</li>
 						<li>Traefik</li>
 						<li>Cloudflare</li>
 						<li>Grafana</li>
@@ -199,7 +200,7 @@
 
 			<section class="scene more" id="more" data-view="more">
 				<div class="text">
-					<h2>More parts</h2>
+					<h2>More builds</h2>
 					<ul class="parts">
 						<li>
 							<a href="https://github.com/xD33m/gh-release-notifier">gh-release-notifier</a>
@@ -237,13 +238,13 @@
 				<div class="map" id="map">
 					<a href="#projects" data-pin="watchtime">Watchtime Tracker</a>
 					<a href="#job-search" data-pin="jobs">job-search</a>
-					<a href="#homelab" data-pin="homelab">homelab</a>
+					<a href="#homelab" data-pin="homelab">Private cloud</a>
 					<a href="#imax-seats" data-pin="imax">imax-seats</a>
 					<a href="#westwing-notif" data-pin="westwing">westwing-notif</a>
 					<a href="#floating-twitch-chat" data-pin="chat">Floating Twitch Chat</a>
 				</div>
 				<div class="text">
-					<h2>Get in touch</h2>
+					<h2>Let's build something</h2>
 					<p class="links">
 						<a class="button" href="mailto:lucaskeller98@gmail.com">lucaskeller98@gmail.com</a>
 						<a href="https://github.com/xD33m">GitHub</a>

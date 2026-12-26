@@ -1,0 +1,6 @@
+.git
+.github
+.firebase
+build
+functions
+node_modules

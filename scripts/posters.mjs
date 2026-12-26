@@ -1,12 +1,14 @@
 /**
  * Renders the still pictures: the first frame of the page, the version for visitors without WebGL and the link preview.
  * Run `npm run build` first, then `npm run posters`, then build again.
+ * `npm run posters -- imax chat` renders only these sections.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
-const VIEWS = ['intro', 'watchtime', 'jobs', 'homelab', 'imax', 'westwing', 'chat', 'stack', 'more', 'contact'];
+const only = process.argv.slice(2);
+const VIEWS = ['intro', 'watchtime', 'jobs', 'homelab', 'imax', 'westwing', 'chat', 'stack', 'more', 'contact'].filter((v) => !only.length || only.includes(v));
 const SIZES = { wide: { width: 1600, height: 1000 }, tall: { width: 800, height: 1500 } };
 
 const server = await preview({ preview: { port: 4180 } });
@@ -30,7 +32,7 @@ const sets = Object.entries(SIZES).map(async ([name, viewport]) => {
 	const save = await open(viewport);
 	for (const view of VIEWS) await save(view, {}, `public/posters/${view}-${name}.webp`);
 });
-const link = open({ width: 1200, height: 630 }).then((save) => save('intro', { type: 'image/jpeg', centered: true }, 'public/preview.jpg'));
+const link = VIEWS.includes('intro') && open({ width: 1200, height: 630 }).then((save) => save('intro', { type: 'image/jpeg', centered: true }, 'public/preview.jpg'));
 await Promise.all([...sets, link]);
 
 await browser.close();

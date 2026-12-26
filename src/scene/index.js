@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { N8AOPostPass } from 'n8ao';
+import {
+	BloomEffect, DepthOfFieldEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
+} from 'postprocessing';
 import { createBoard } from './board.js';
 import { COLOR, clamp, ease, mix, smooth } from './kit.js';
 import { createStations } from './stations.js';
@@ -13,7 +17,7 @@ const VIEWS = {
 	intro: { from: [-19, 47, 38], to: [-28, 3, -4], size: [42, 40], side: 0.17 },
 	watchtime: { from: [54, 62, -4], to: [40, 4, -40], size: [48, 34], side: 0.2 },
 	jobs: { from: [26, 56, 34], to: [38, 3, -7], size: [70, 30], side: 0.2 },
-	homelab: { from: [28, 42, 100], to: [54, 6, 38], size: [62, 44], side: 0.2 },
+	homelab: { from: [50, 42, 106], to: [54, 6, 38], size: [62, 44], side: 0.2 },
 	imax: { from: [-22, 36, 94], to: [-1, 8, 42], size: [48, 34], side: 0.2 },
 	westwing: { from: [-34, 30, 98], to: [-51, 7, 43], size: [50, 34], side: 0.2 },
 	chat: { from: [-104, 25, 55], to: [-82, 9, -2], size: [48, 34], side: 0.2 },
@@ -26,33 +30,58 @@ const VIEWS = {
 };
 
 const LENS = 30;
+/** From best to fastest. A slow device steps down until the picture runs smoothly. */
 const QUALITY = [
-	{ ratio: 2, shadow: 2048 },
-	{ ratio: 1.5, shadow: 2048 },
-	{ ratio: 1.15, shadow: 1024 },
-	{ ratio: 0.85, shadow: 0 },
+	{ ratio: 2, shadow: 4096, samples: 4, occlusion: 'High', blur: true },
+	{ ratio: 1.5, shadow: 4096, samples: 4, occlusion: 'Medium', blur: true },
+	{ ratio: 1.25, shadow: 2048, samples: 0, occlusion: 'Low', blur: false },
+	{ ratio: 1, shadow: 2048, samples: 0, occlusion: null, blur: false },
+	{ ratio: 0.8, shadow: 0, samples: 0, occlusion: null, blur: false },
 ];
 
-/** Large soft lamps around the board. They give the metal something to reflect. */
+// Three takes 5 samples per shadow. 16 over a wider disk give the soft edge of a large lamp.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+	/shadow = \(\s*texture\( shadowMap[\s\S]*?\) \* 0\.2;/,
+	`shadow = 0.;
+	for (int i = 0; i < 16; i++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 16, phi) * radius, shadowCoord.z));
+	shadow /= 16.;`,
+);
+
+/** A dark photo studio with soft boxes. They draw the long, graded highlights on metal and glass. */
 function studio(renderer) {
 	const scene = new THREE.Scene();
-	scene.background = new THREE.Color('#6d7a72');
+	scene.add(
+		new THREE.Mesh(
+			new THREE.SphereGeometry(40, 32, 16),
+			new THREE.ShaderMaterial({
+				side: THREE.BackSide,
+				vertexShader: 'varying vec3 v; void main(){ v = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+				fragmentShader: 'varying vec3 v; void main(){ gl_FragColor = vec4(mix(vec3(.05, .085, .08), vec3(.34, .42, .40), smoothstep(-.2, 1., normalize(v).y)), 1.); }',
+			}),
+		),
+	);
 	const lamp = (color, power, w, h, x, y, z) => {
 		const m = new THREE.Mesh(
 			new THREE.PlaneGeometry(w, h),
-			new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }),
+			new THREE.ShaderMaterial({
+				side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false,
+				uniforms: { uColor: { value: new THREE.Color(color).multiplyScalar(power) } },
+				vertexShader: 'varying vec2 v; void main(){ v = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+				fragmentShader: `varying vec2 v; uniform vec3 uColor;
+					void main(){ vec2 e = smoothstep(1., .72, abs(v)); gl_FragColor = vec4(uColor * e.x * e.y * (.55 + .45 * smoothstep(1.2, 0., length(v))), 1.); }`,
+			}),
 		);
 		m.position.set(x, y, z);
 		m.lookAt(0, 0, 0);
 		scene.add(m);
 	};
-	lamp('#ffffff', 5, 5, 3, -5, 9, -6);
-	lamp('#fff1d8', 3.4, 2.5, 8, -10, 4, 3);
-	lamp('#fff6e6', 2.4, 10, 3, 3, 4, 10);
-	lamp('#ffffff', 2.6, 2.5, 8, 11, 4, 0);
-	lamp('#dff5ee', 0.75, 14, 14, 0, 14, 0);
+	lamp('#ffffff', 9, 7, 4, -5, 9, -7);
+	lamp('#fff0d6', 6, 3, 9, -11, 4, 3);
+	lamp('#fff4e2', 3.6, 11, 3, 3, 4, 11);
+	lamp('#e8fbff', 5, 2.4, 9, 12, 4, -1);
+	lamp('#dff5ee', 1.1, 13, 13, 0, 14, 0);
 	const generator = new THREE.PMREMGenerator(renderer);
-	const map = generator.fromScene(scene, 0.035).texture;
+	const map = generator.fromScene(scene, 0.02).texture;
 	generator.dispose();
 	return map;
 }
@@ -60,9 +89,8 @@ function studio(renderer) {
 export async function createScene({ host, tools, stacks, still }) {
 	await Promise.all(['900 expanded 100px', '700 expanded 100px', '500 expanded 100px', '800 100px'].map((f) => document.fonts.load(`${f} "Mona Sans Variable"`)));
 
-	const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-	renderer.toneMapping = THREE.NeutralToneMapping;
-	renderer.toneMappingExposure = 1.05;
+	const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
+	renderer.toneMapping = THREE.NoToneMapping; // the last effect does it
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFShadowMap;
 	host.append(renderer.domElement);
@@ -73,29 +101,54 @@ export async function createScene({ host, tools, stacks, still }) {
 	scene.background = haze.clone();
 	scene.fog = new THREE.Fog(haze.clone(), 90, 260);
 	scene.environment = studio(renderer);
-	scene.environmentIntensity = 0.62;
+	scene.environmentIntensity = 0.85;
 
-	const key = new THREE.DirectionalLight('#fff3e0', 3.1);
+	const key = new THREE.DirectionalLight('#fff3e0', 3.6);
 	key.castShadow = true;
 	key.shadow.bias = -0.0006;
 	key.shadow.normalBias = 0.12;
-	key.shadow.radius = 4;
+	key.shadow.radius = 9;
 	scene.add(key, key.target);
 
-	const board = createBoard(tools);
+	const rim = new THREE.DirectionalLight('#bfeee6', 0.7);
+	rim.position.set(70, 60, -90);
+	const floor = new THREE.Mesh(new THREE.CircleGeometry(1400, 64).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ roughness: 0.9, envMapIntensity: 0.6 }));
+	floor.position.y = -13;
+	floor.receiveShadow = true;
+	scene.add(rim, floor);
+
+	const small = matchMedia('(max-width: 800px)').matches || renderer.capabilities.maxTextureSize < 8192;
+	const board = createBoard(tools, small ? 12 : 24);
 	const stations = createStations(stacks);
 	scene.add(board.group, ...Object.values(stations).map((s) => s.group));
 
 	const camera = new THREE.PerspectiveCamera(LENS, 1, 4, 1800);
+	const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
+	const occlusion = new N8AOPostPass(scene, camera, 1, 1);
+	Object.assign(occlusion.configuration, { aoRadius: 5, distanceFalloff: 1, intensity: 2.6, gammaCorrection: false, color: new THREE.Color('#021513') });
+	const depth = new DepthOfFieldEffect(camera, { worldFocusRange: 40, bokehScale: 3, resolutionScale: 0.5 });
+	const blurPass = new EffectPass(camera, depth);
+	const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.55, radius: 0.72 });
+	const vignette = new VignetteEffect({ offset: 0.28, darkness: 0.55 });
+	composer.addPass(new RenderPass(scene, camera));
+	composer.addPass(occlusion);
+	composer.addPass(blurPass);
+	composer.addPass(new EffectPass(camera, bloom, vignette, new ToneMappingEffect({ mode: ToneMappingMode.NEUTRAL })));
+	composer.addPass(new EffectPass(camera, new SMAAEffect()));
+
 	const [eye, target, a, b] = [0, 0, 0, 0].map(() => new THREE.Vector3());
 	const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
 	let [width, height] = [1, 1];
-	let level = 0;
+	let level = matchMedia('(max-width: 800px)').matches ? 1 : 0;
 
 	function applyQuality() {
-		const { ratio, shadow } = QUALITY[level];
+		const { ratio, shadow, samples, occlusion: ao, blur } = QUALITY[level];
 		renderer.setPixelRatio(Math.min(devicePixelRatio, ratio));
-		renderer.setSize(width, height, false);
+		composer.setSize(width, height, false);
+		if (composer.multisampling !== samples) composer.multisampling = samples;
+		occlusion.enabled = Boolean(ao);
+		if (ao) occlusion.setQualityMode(ao);
+		blurPass.enabled = blur;
 		key.castShadow = shadow > 0;
 		if (shadow && key.shadow.mapSize.x !== shadow) {
 			key.shadow.mapSize.set(shadow, shadow);
@@ -180,7 +233,13 @@ export async function createScene({ host, tools, stacks, still }) {
 		for (const [name, station] of Object.entries(stations)) {
 			if (open > 0 || name === shot.from || name === shot.to) station.update(time, name === 'watchtime' ? dt : motion);
 		}
-		renderer.render(scene, camera);
+		floor.material.color.copy(scene.background).multiplyScalar(mix(0.75, 0.95, open));
+		scene.environmentIntensity = mix(0.85, 0.6, open);
+		vignette.darkness = mix(0.55, 0.15, open);
+		depth.cocMaterial.focusDistance = reach;
+		depth.cocMaterial.focusRange = reach * mix(0.5, 3, open);
+		depth.bokehScale = mix(3, 0.5, open);
+		composer.render(dt);
 	}
 
 	resize();
@@ -213,12 +272,11 @@ export async function createScene({ host, tools, stacks, still }) {
 		},
 		/** Steps the quality down when frames keep taking too long. Returns false if even the last step is too slow. */
 		watchSpeed(ms) {
-			if (ms > 1000) return true; // the tab was in the background
 			const last = level === QUALITY.length - 1;
-			slow = Math.max(0, slow + (ms > 24 ? Math.min(ms / 24, 5) : -1));
+			slow = Math.max(0, slow + (ms > 24 ? Math.min(ms / 24, 20) : -1));
 			if (last) return ms < 70 || slow < 200;
 			if (slow > 60) {
-				level++;
+				level = Math.min(level + (ms > 200 ? 3 : 1), QUALITY.length - 1);
 				slow = 0;
 				applyQuality();
 			}
