@@ -44,8 +44,12 @@ const AREAS = {
 const LEAVE = 0.6;
 
 const LENS = 30;
-/** From best to fastest. A slow device steps down until the picture runs smoothly. */
+/**
+ * From best to fastest. The first step draws more pixels than the screen has. Only devices that prove fast enough get it.
+ * A slow device steps down until the picture runs smoothly.
+ */
 const QUALITY = [
+	{ ratio: 2, over: 1.5, pixels: 8e6, shadow: 4096, samples: 4, occlusion: 'High', blur: true },
 	{ ratio: 2, shadow: 4096, samples: 4, occlusion: 'Medium', blur: true },
 	{ ratio: 1.5, shadow: 4096, samples: 4, occlusion: 'Low', blur: true },
 	{ ratio: 1.25, shadow: 2048, samples: 0, occlusion: 'Low', blur: false },
@@ -139,7 +143,7 @@ export async function createScene({ host, tools, stacks, still }) {
 	scene.add(rim, floor);
 
 	const small = matchMedia('(max-width: 800px)').matches || renderer.capabilities.maxTextureSize < 8192;
-	const board = createBoard(tools, small ? 12 : 24);
+	const board = createBoard(tools, small ? 14 : renderer.capabilities.maxTextureSize < 16384 ? 24 : 32);
 	await rest();
 	const stations = createStations(stacks);
 	await rest();
@@ -149,7 +153,7 @@ export async function createScene({ host, tools, stacks, still }) {
 	const composer = new EffectComposer(renderer, { frameBufferType: THREE.HalfFloatType });
 	const occlusion = new N8AOPostPass(scene, camera, 1, 1);
 	Object.assign(occlusion.configuration, { aoRadius: 5, distanceFalloff: 1, intensity: 2.6, gammaCorrection: false, color: new THREE.Color('#021513') });
-	const depth = new DepthOfFieldEffect(camera, { worldFocusRange: 40, bokehScale: 3, resolutionScale: 0.5 });
+	const depth = new DepthOfFieldEffect(camera, { worldFocusRange: 40, bokehScale: 1.8, resolutionScale: 0.5 });
 	const blurPass = new EffectPass(camera, depth);
 	const bloom = new BloomEffect({ mipmapBlur: true, luminanceThreshold: 1.05, luminanceSmoothing: 0.25, intensity: 0.55, radius: 0.72 });
 	const vignette = new VignetteEffect({ offset: 0.28, darkness: 0.55 });
@@ -169,11 +173,11 @@ export async function createScene({ host, tools, stacks, still }) {
 	const matrix = new THREE.Matrix4();
 	let count = 0;
 	let [width, height] = [1, 1];
-	let level = matchMedia('(max-width: 800px)').matches ? 1 : 0;
+	let level = matchMedia('(max-width: 800px)').matches ? 2 : 1;
 
 	function applyQuality() {
-		const { ratio, shadow, samples, occlusion: ao, blur } = QUALITY[level];
-		renderer.setPixelRatio(Math.min(devicePixelRatio, ratio, Math.sqrt(MAX_PIXELS / (width * height))));
+		const { ratio, over = 1, pixels = MAX_PIXELS, shadow, samples, occlusion: ao, blur } = QUALITY[level];
+		renderer.setPixelRatio(Math.min(devicePixelRatio * over, ratio, Math.sqrt(pixels / (width * height))));
 		composer.setSize(width, height, false);
 		if (composer.multisampling !== samples) composer.multisampling = samples;
 		occlusion.enabled = Boolean(ao);
@@ -266,8 +270,8 @@ export async function createScene({ host, tools, stacks, still }) {
 		scene.environmentIntensity = mix(0.85, 0.6, open);
 		vignette.darkness = mix(0.55, 0.15, open);
 		depth.cocMaterial.focusDistance = reach;
-		depth.cocMaterial.focusRange = reach * mix(0.5, 3, open);
-		depth.bokehScale = mix(3, 0.5, open);
+		depth.cocMaterial.focusRange = reach * mix(0.7, 3, open);
+		depth.bokehScale = mix(1.8, 0.4, open);
 		composer.render(dt);
 	}
 
@@ -356,6 +360,38 @@ export async function createScene({ host, tools, stacks, still }) {
 	renderer.setRenderTarget(null);
 	frame(0, 0, 0, { fresh: true, warm: true });
 	for (const o of culled) o.frustumCulled = true;
+
+	/** Milliseconds for one finished picture of a demanding view. Reading a pixel waits for the graphics card. */
+	function measure() {
+		const gl = renderer.getContext();
+		const pixel = new Uint8Array(4);
+		const times = [];
+		rig.fly(pose('contact'), true);
+		for (let i = 0; i < 6; i++) {
+			const start = performance.now();
+			frame(0, 0, 0, { fresh: true });
+			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+			times.push(performance.now() - start);
+			if (times[i] > 200) break;
+		}
+		rig.fly(pose(view), true);
+		return Math.min(...times);
+	}
+	if (level === 1) {
+		const before = measure();
+		// The best step costs about twice as much. Only try it where that leaves time to spare.
+		if (before < 5) {
+			level = 0;
+			applyQuality();
+			frame(0, 0, 0, { fresh: true });
+			await rest();
+			if (measure() > 8) {
+				level = 1;
+				applyQuality();
+				frame(0, 0, 0, { fresh: true });
+			}
+		}
+	}
 
 	/** The latest frame times. The quality only drops when most of them are slow, not after a single hiccup. */
 	let times = [];

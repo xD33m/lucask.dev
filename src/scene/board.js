@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
 	COLOR, block, canvas, clamp, ease, extrude, finish, font, glow, gold, instances, lathe, material, merge, mesh, place, plastic, polygon,
-	print, random, repeat, roundedRect, slab, steel, texture, tin, zone,
+	print, random, repeat, roundedRect, sheet, slab, steel, texture, tin, zone,
 } from './kit.js';
 import { can, capacitor, chip, coil, crystal, flatSocket, lamp, resistor, screw, shield } from './parts.js';
 import { Traces } from './traces.js';
@@ -166,22 +166,32 @@ function stamping(w, h, columns) {
 		dark.push(new THREE.BoxGeometry(0.2, h * 0.9, 0.05).translate(-9, h * 0.47, z + s * 0.03));
 		dark.push(new THREE.BoxGeometry(3.4, 0.2, 0.05).translate(-9, h * 0.6, z + s * 0.03), new THREE.BoxGeometry(2.6, 0.2, 0.05).translate(-9, h * 0.35, z + s * 0.03));
 	}
+	// beads pressed into the back, which make the thin sheet stiff
+	for (const s of [-1, 0, 1]) metal.push(block(5.4, 0.7, 1.1, 0.35).translate(-12.4, h - 0.42, s * w * 0.27));
 	return { dark: merge(dark), metal: merge(metal) };
 }
 
 function sockets() {
 	const group = new THREE.Group();
-	const metal = steel();
+	const metal = sheet();
 	const inside = material('#0b0e0e', 0.75);
 	const add = (geometry, mat, x, y, z) => group.add(mesh(geometry, mat, x, y, z));
 
-	const usb = (z, color) => {
+	const engrave = (text, height, x, y, z, turn = Math.PI / 2) => {
+		const label = print(text, height, { align: 'center', color: '#2c3231', weight: 750, y });
+		label.position.set(x, y, z);
+		label.rotation.y = turn;
+		group.add(label);
+	};
+
+	const usb = (z, color, name) => {
 		const [w, h] = [28, 26];
 		const holes = [3.2, 14.7].map((y) => roundedRect(21.5, 8.4, 0.5, -10.75, y, THREE.Path));
 		add(shell(34, w, h, holes), metal, 98, 0.4, z);
 		const { dark, metal: springs } = stamping(w, h, [-6, 6]);
 		add(dark, inside, 98, 0.4, z);
 		add(springs, metal, 98, 0.4, z);
+		engrave(name, 3, 93.6, h + 0.46, z);
 		for (const y of [3.2, 14.7]) {
 			add(new THREE.BoxGeometry(0.2, 8.6, 21.6), inside, 110.2, y + 4.6, z);
 			add(block(5, 2.5, 17.5, 0.25), material(color, 0.42), 112, y + 4.6, z);
@@ -189,8 +199,8 @@ function sockets() {
 			add(merge(contacts), gold(), 0, 0, 0);
 		}
 	};
-	usb(-44, '#1766c4');
-	usb(-10, '#22282a');
+	usb(-44, '#1766c4', 'USB 3');
+	usb(-10, '#22282a', 'USB 2');
 
 	const jack = new THREE.Path();
 	[[-8, 3], [8, 3], [8, 14.5], [4.6, 14.5], [4.6, 17.2], [-4.6, 17.2], [-4.6, 14.5], [-8, 14.5]].forEach(([x, y], i) => (i ? jack.lineTo(x, y) : jack.moveTo(x, y)));
@@ -200,6 +210,7 @@ function sockets() {
 	const { dark, metal: springs } = stamping(28, 23, [0]);
 	add(dark, inside, 97.5, 0.4, 42);
 	add(springs, metal, 97.5, 0.4, 42);
+	engrave('LAN', 3, 93.1, 23.46, 42);
 	add(new THREE.BoxGeometry(0.2, 16, 18), inside, 110.8, 10, 42);
 	const wires = Array.from({ length: 8 }, (_, i) => new THREE.CylinderGeometry(0.2, 0.2, 5, 8).rotateZ(Math.PI / 2 - 0.45).translate(112.6, 13.4, 42 + (i - 3.5) * 1.35));
 	add(merge(wires), gold(), 0, 0, 0);
@@ -207,16 +218,21 @@ function sockets() {
 	add(block(1, 1.9, 2.7, 0.2), glow('#ffab2e', 2.5), 114.6, 18.9, 42 + 9.4);
 
 	// power, two displays and audio along the front edge
-	const small = (x, outline, hole, w) => {
+	const small = (x, outline, hole, w, h, name) => {
 		outline.holes.push(hole);
 		add(extrude(outline, 12, 0.18), metal, x, 0.25, 61.6);
 		add(new THREE.BoxGeometry(w, 5, 0.2), inside, x, 3, 64);
+		// the folded seam, two spring tongues and the name of the port
+		const cuts = [new THREE.BoxGeometry(0.12, 0.05, 7.6).translate(0, 0, 8)];
+		for (const s of [-1, 1]) for (const [a, b, c, d] of [[2.2, 0.14, 0, 9.6], [0.14, 3, 1.1, 8.1], [0.14, 3, -1.1, 8.1]]) cuts.push(new THREE.BoxGeometry(a, 0.05, b).translate(s * 3.2 + c, 0, d));
+		add(merge(cuts), inside, x, h + 0.27, 61.6);
+		engrave(name, 1.5, x, h + 0.3, 64.2, 0);
 	};
-	small(-86, roundedRect(15.5, 5.8, 2.6, -7.75, 0), roundedRect(13.6, 4, 1.9, -6.8, 0.9, THREE.Path), 13);
+	small(-86, roundedRect(15.5, 5.8, 2.6, -7.75, 0), roundedRect(13.6, 4, 1.9, -6.8, 0.9, THREE.Path), 13, 5.8, 'PWR IN');
 	add(block(10, 0.9, 6.5, 0.3), plastic(), -86, 2.7, 69.4);
 	const trapeze = (k) => [[-6.4 + k, 5.6 - k], [6.4 - k, 5.6 - k], [6.4 - k, 2.4 + k * 0.4], [4.8 - k * 0.7, k], [-4.8 + k * 0.7, k], [-6.4 + k, 2.4 + k * 0.4]];
 	for (const x of [-56, -30]) {
-		small(x, polygon(trapeze(0)), new THREE.Path(polygon(trapeze(0.75)).getPoints()), 11);
+		small(x, polygon(trapeze(0)), new THREE.Path(polygon(trapeze(0.75)).getPoints()), 11, 5.6, x < -40 ? 'DISP 0' : 'DISP 1');
 		add(block(8.4, 0.9, 6.5, 0.25), plastic(), x, 2.7, 69.4);
 	}
 	const feet = [-94.6, -77.4, -63.2, -48.8, -37.2, -22.8].flatMap((x) => [63.5, 69].map((z) => [x, z]));
@@ -370,17 +386,21 @@ function population(traces) {
 	return { group, vias, notes };
 }
 
+const PAINT = { pour: COLOR.pour, mask: COLOR.mask, silk: 'rgba(233,241,234,.9)' };
+/** The same as heights: copper lies under the mask as a step, ink on top of it as a thin layer. */
+const RELIEF = { pour: '#8c8c8c', mask: '#3c3c3c', silk: '#b4b4b4' };
+
 /** Paints the copper areas under the solder mask and the printing on top of it. */
-function surface(traces, notes, vias, detail) {
+function surface(traces, notes, vias, detail, ink) {
 	const k = detail; // pixels per unit
 	const [w, h] = [SIZE.x * 2 * k, SIZE.z * 2 * k];
 	return canvas(w, h, (c) => {
-		c.fillStyle = COLOR.pour;
+		c.fillStyle = ink.pour;
 		c.fillRect(0, 0, w, h);
 		c.scale(k, k);
 		c.translate(SIZE.x, SIZE.z);
 		// a gap around everything that is not connected to the copper area
-		c.strokeStyle = c.fillStyle = COLOR.mask;
+		c.strokeStyle = c.fillStyle = ink.mask;
 		c.lineJoin = 'round';
 		for (const { points, width } of traces.lines) {
 			c.lineWidth = width + 1.1;
@@ -402,7 +422,7 @@ function surface(traces, notes, vias, detail) {
 		c.fillRect(-SIZE.x, -SIZE.z, 1.6, SIZE.z * 2);
 		c.fillRect(SIZE.x - 1.6, -SIZE.z, 1.6, SIZE.z * 2);
 
-		c.strokeStyle = c.fillStyle = 'rgba(233,241,234,.9)';
+		c.strokeStyle = c.fillStyle = ink.silk;
 		c.textAlign = 'center';
 		c.textBaseline = 'middle';
 		for (const n of notes) {
@@ -428,20 +448,22 @@ function surface(traces, notes, vias, detail) {
 	});
 }
 
-function body(ctx) {
+function body(ctx, heights) {
 	const outline = roundedRect(SIZE.x * 2, SIZE.z * 2, 8);
 	for (const [x, z] of HOLES) outline.holes.push(new THREE.Path().absarc(x, -z, 2.7, 0, Math.PI * 2, true));
 	const g = extrude(outline, 3.2, 0.12, 24).rotateX(-Math.PI / 2).translate(0, -3.2, 0);
 	const uv = g.attributes.uv;
 	const p = g.attributes.position;
 	for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / (SIZE.x * 2) + 0.5, 0.5 - p.getZ(i) / (SIZE.z * 2));
+	const relief = texture(heights, false);
+	relief.format = THREE.RedFormat;
 	const top = finish(
 		new THREE.MeshPhysicalMaterial({
-			map: texture(ctx), roughness: 0.4, clearcoat: 0.35, clearcoatRoughness: 0.28, envMapIntensity: 0.8,
+			map: texture(ctx), bumpMap: relief, bumpScale: 2.4, roughness: 0.36, clearcoat: 0.35, clearcoatRoughness: 0.28, envMapIntensity: 0.8,
 		}),
 		{ gloss: 0.16, relief: 0.01, scale: 1.6 },
 	);
-	const edge = finish(new THREE.MeshStandardMaterial({ color: '#8d8a5f', roughness: 0.75 }), { gloss: 0.4, relief: 0.05, dirt: 0.35 });
+	const edge = finish(new THREE.MeshStandardMaterial({ color: '#8d8a5f', roughness: 0.75 }), { gloss: 0.4, relief: 0.05, layers: true });
 	const board = mesh(g, [top, edge]);
 	const rings = HOLES.map(([x, z]) => new THREE.RingGeometry(2.7, 4.6, 48).rotateX(-Math.PI / 2).translate(x, 0.03, z));
 	const dots = HOLES.flatMap(([x, z]) => Array.from({ length: 12 }, (_, i) => [x + Math.cos((i / 6) * Math.PI) * 5.2, z + Math.sin((i / 6) * Math.PI) * 5.2]));
@@ -454,7 +476,7 @@ export function createBoard(tools, detail) {
 	for (const { to, lanes, path } of BUSES) traces.bus(path, lanes, CHANNELS.indexOf(to));
 	const { group: parts, vias, notes } = population(traces);
 	const { mesh: copper, uniforms } = traces.build(CHANNELS.length);
-	const [board, rings, stitching] = body(surface(traces, notes, vias, detail));
+	const [board, rings, stitching] = body(surface(traces, notes, vias, detail, PAINT), surface(traces, notes, vias, detail / 2, RELIEF));
 
 	// rows of vias along the edge tie the copper areas together
 	for (let x = -98; x < 106; x += 3) for (const z of [-70.4, 70.4]) if (z < 0 || x < 55 || x > 81) stitching.push([x, z]);

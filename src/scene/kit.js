@@ -25,9 +25,10 @@ export const TOUCH = {
 
 /**
  * Adds fine irregularities to a surface: uneven gloss, a slight grain in the relief and, with `dirt`, faint wear.
+ * `brush` draws fine scratches along the x axis, as on rolled sheet metal. `layers` shows the glass and copper inside a board's edge.
  * It is computed from the position, so it needs no texture and never repeats.
  */
-export function finish(mat, { gloss = 0.35, relief = 0.02, scale = 2.2, dirt = 0 } = {}) {
+export function finish(mat, { gloss = 0.35, relief = 0.02, scale = 2.2, dirt = 0, brush = 0, layers = false } = {}) {
 	const own = mat.onBeforeCompile;
 	mat.onBeforeCompile = (shader, renderer) => {
 		own?.call(mat, shader, renderer);
@@ -67,7 +68,21 @@ export function finish(mat, { gloss = 0.35, relief = 0.02, scale = 2.2, dirt = 0
 				`#include <roughnessmap_fragment>
 				float cloud = grain(vSpot * ${scale.toFixed(3)}) * .6 + grain(vSpot * ${(scale * 4.3).toFixed(3)}) * .4;
 				roughnessFactor = clamp(roughnessFactor * (1. + (cloud - .5) * ${(gloss * 2).toFixed(3)}), .04, 1.);
-				${dirt ? `diffuseColor.rgb *= 1. - ${dirt.toFixed(3)} * smoothstep(.45, .85, cloud);` : ''}`,
+				${dirt ? `diffuseColor.rgb *= 1. - ${dirt.toFixed(3)} * smoothstep(.45, .85, cloud);` : ''}
+				${
+					brush
+						? `float stroke = grain(vSpot * vec3(.5, 17., 17.)) * .6 + grain(vSpot * vec3(1.3, 43., 43.)) * .4;
+				stroke = mix(stroke, .5, clamp(length(fwidth(vSpot)) * 9., 0., 1.));
+				roughnessFactor = clamp(roughnessFactor * (1. + (stroke - .5) * ${brush.toFixed(3)}), .04, 1.);
+				diffuseColor.rgb *= 1. + (stroke - .5) * ${(brush * 0.55).toFixed(3)};`
+						: ''
+				}
+				${
+					layers
+						? `float ply = abs(fract(vSpot.y / .64 + .5) - .5) * .64;
+				diffuseColor.rgb = mix(diffuseColor.rgb * (.72 + .5 * grain(vSpot * vec3(9., 30., 9.))), vec3(.62, .33, .12), smoothstep(.07, .045, ply));`
+						: ''
+				}`,
 			)
 			.replace(
 				'#include <normal_fragment_maps>',
@@ -87,7 +102,7 @@ export function finish(mat, { gloss = 0.35, relief = 0.02, scale = 2.2, dirt = 0
 				}`,
 			);
 	};
-	const key = `finish/${gloss}/${relief}/${scale}/${dirt}/${own ? own.toString().length : 0}`;
+	const key = `finish/${gloss}/${relief}/${scale}/${dirt}/${brush}/${layers}/${own ? own.toString().length : 0}`;
 	mat.customProgramCacheKey = () => key;
 	return mat;
 }
@@ -106,6 +121,13 @@ export function material(color, roughness = 0.6, metalness = 0, extra) {
 export const gold = () => material(COLOR.gold, 0.24, 1);
 export const steel = () => material(COLOR.steel, 0.3, 1);
 export const tin = () => material('#dfe3e2', 0.22, 1);
+/** Rolled sheet metal, for the large housings. */
+export const sheet = () => {
+	if (!cache.has('sheet')) {
+		cache.set('sheet', finish(new THREE.MeshStandardMaterial({ color: '#9ba19f', roughness: 0.4, metalness: 1, envMapIntensity: 0.8 }), { gloss: 0.1, relief: 0.003, scale: 1.4, brush: 1.1, dirt: 0.03 }));
+	}
+	return cache.get('sheet');
+};
 export const plastic = () => material(COLOR.chip, 0.55);
 export const glow = (color, power = 2) => {
 	const key = `glow/${color}/${power}`;
@@ -197,7 +219,7 @@ export function canvas(w, h, draw) {
 export function texture(ctx, color = true) {
 	const t = new THREE.CanvasTexture(ctx.canvas);
 	if (color) t.colorSpace = THREE.SRGBColorSpace;
-	t.anisotropy = 12;
+	t.anisotropy = 16;
 	return t;
 }
 
@@ -238,15 +260,15 @@ export function movingDisplay(functions, body, uniforms, power = 1, extra) {
 
 /** Lettering printed on a surface. `height` is the height of the line in board units. */
 export function print(text, height, { align = 'left', color = COLOR.silk, weight = 800, y = 0.1, wide = true } = {}) {
-	const px = 112;
+	const px = 224;
 	const probe = canvas(1, 1);
 	probe.font = font(px * 0.78, weight, wide);
-	const w = Math.ceil(probe.measureText(text).width) + 8;
+	const w = Math.ceil(probe.measureText(text).width) + 16;
 	const ctx = canvas(w, px, (c) => {
 		c.font = probe.font;
 		c.fillStyle = color;
 		c.textBaseline = 'middle';
-		c.fillText(text, 4, px / 2);
+		c.fillText(text, 8, px / 2);
 	});
 	const width = (w / px) * height;
 	const g = new THREE.PlaneGeometry(width, height).rotateX(-Math.PI / 2);
