@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
 	COLOR, block, canvas, clamp, display, ease, extrude, finish, font, glow, gold, instances, lathe, material, merge, mesh, mix,
-	movingDisplay, place, plastic, polygon, print, random, repeat, roundedRect, slab, smooth, steel, texture, tin, wire,
+	movingDisplay, place, plastic, polygon, print, random, repeat, roundedRect, slab, smooth, steel, texture, tin, wire, zone,
 } from './kit.js';
 
 const PAPER = '#f4f3ec';
@@ -94,6 +94,7 @@ function watchtime() {
 	let seconds = 0;
 	let running = true;
 	let drawn = '';
+	let finger = null;
 	const draw = () => {
 		const s = Math.floor(seconds);
 		const text = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -124,8 +125,15 @@ function watchtime() {
 	};
 	draw();
 
+	const touch = zone(34, 9, 34, 0, 4.5, -2, {
+		hover: (p) => (finger = p && (Math.atan2(p.x, -(p.z + 2)) / (Math.PI * 2)) * 60),
+		press: () => 'trigger',
+	});
+	group.add(touch);
+
 	return {
 		group,
+		zones: [touch],
 		get seconds() {
 			return Math.floor(seconds);
 		},
@@ -143,7 +151,9 @@ function watchtime() {
 			draw();
 			const now = Math.floor(seconds) % 60;
 			ring.forEach(([x, z], i) => {
-				heights[i] = ease(heights[i], i < now ? 3.6 : i === now ? 3.6 + (running ? 2.2 : 0) : 0, 9, dt);
+				const away = finger === null ? 30 : Math.abs(((i - finger + 90) % 60) - 30);
+				const wave = 3.4 * Math.exp((-away * away) / 9);
+				heights[i] = ease(heights[i], (i < now ? 3.6 : i === now ? 3.6 + (running ? 2.2 : 0) : 0) + wave, 12, dt);
 				place(pins, i, x, 2.5 + heights[i], z, { sy: Math.max(1, heights[i]) });
 			});
 			pins.instanceMatrix.needsUpdate = true;
@@ -262,13 +272,30 @@ function jobs() {
 		p: i / COUNT, z: (r() - 0.5) * 6.6, y: r() * 0.9, turn: (r() - 0.5) * 1.5, tilt: (r() - 0.5) * 0.22, keep: i % 9 === 4, side: r() > 0.5 ? 1 : -1,
 	}));
 	let boost = 0;
+	let finger = null;
+	let gust = 0;
+	const reach = new THREE.Vector2();
+	const touch = [
+		zone(18, 13, 19, -3, 6, -2.2, { hover: () => {}, press: () => 'trigger' }),
+		zone(66, 4, 12, 0, 2.6, -2.2, {
+			hover(p) {
+				finger = p;
+				if (p) reach.set(p.x, p.z + 2.2);
+			},
+			press: () => (gust = 1),
+		}),
+	];
+	group.add(...touch);
 	return {
 		group,
+		zones: touch,
 		trigger() {
 			boost = 1;
 		},
 		update(time, dt) {
 			boost = Math.max(0, boost - dt * 0.35);
+			gust = Math.max(0, gust - dt * 0.9);
+			const stir = (x, z) => Math.exp(-((x - reach.x) ** 2 + (z - reach.y) ** 2) / 26);
 			const speed = 0.026 + smooth(0, 0.5, boost) * 0.17;
 			weave.offset.x -= dt * speed * 9;
 			light.emissiveIntensity = 3.2 + Math.sin(time * 5) * 0.6 + boost * 5;
@@ -280,12 +307,14 @@ function jobs() {
 				const scale = smooth(0, 0.03, t.p) * (1 - smooth(0.985, 1, t.p));
 				const done = t.keep && t.p > 0.47;
 				if (t.keep) {
-					const y = 2.35 + t.y * (1 - sorted) + sorted * (1.7 + Math.sin(time * 1.6 + i) * 0.16);
-					place(done ? best : raw, i, x, y, t.z * (1 - sorted), { ry: t.turn * (1 - sorted) + (Math.PI / 2) * sorted, rx: t.tilt * (1 - sorted), sx: scale, sy: scale, sz: scale });
+					const push = stir(x, t.z * (1 - sorted)) * ((finger ? 1.6 : 0) + Math.sin(gust * Math.PI) * 9);
+					const y = push + 2.35 + t.y * (1 - sorted) + sorted * (1.7 + Math.sin(time * 1.6 + i) * 0.16);
+					place(done ? best : raw, i, x, y, t.z * (1 - sorted), { ry: t.turn * (1 - sorted) + (Math.PI / 2) * sorted, rx: t.tilt * (1 - sorted) + push * 0.25, sx: scale, sy: scale, sz: scale });
 				} else {
 					const out = smooth(0.54 + t.y * 0.1, 0.7 + t.y * 0.1, t.p);
 					const s = scale * (1 - smooth(0.8, 1, out));
-					place(raw, i, x, 2.35 + t.y + Math.sin(out * Math.PI * 0.75) * 3.4 - out * 3, mix(t.z, t.side * 11, out), { ry: t.turn, rx: t.tilt + out * t.side * 2.6, sx: s, sy: s, sz: s });
+					const push = stir(x, t.z) * (1 - out) * ((finger ? 1.6 : 0) + Math.sin(gust * Math.PI) * 9);
+					place(raw, i, x, push + 2.35 + t.y + Math.sin(out * Math.PI * 0.75) * 3.4 - out * 3, mix(t.z, t.side * 11, out), { ry: t.turn + push * 0.3, rx: t.tilt + push * 0.25 + out * t.side * 2.6, sx: s, sy: s, sz: s });
 				}
 				place(done ? raw : best, i, 0, -20, 0, { sx: 0, sy: 0, sz: 0 });
 			});
@@ -336,7 +365,7 @@ function homelab(names) {
 	}
 	for (const x of [-1, 1]) for (const z of [-1, 1]) beams.push(block(0.62, H, 0.62, 0.1, 2).translate(x * (W / 2 - 0.31), 0, z * (D / 2 - 0.31)));
 	const plates = [block(10.8, 3.1, 0.12, 0.05).translate(-0.9, 1.45, D / 2 - 0.13), block(10.8, 0.12, 3.1, 0.05).translate(-0.9, H - 0.14, 0)];
-	const hull = merge([long, long.clone().rotateY(Math.PI), roof, end, block(0.2, H - 1.2, D - 1.1, 0.05).translate(-W / 2 + 0.35, 0.6, 0), ...beams, ...plates]);
+	const shell = [long, long.clone().rotateY(Math.PI), roof, end, block(0.2, H - 1.2, D - 1.1, 0.05).translate(-W / 2 + 0.35, 0.6, 0), ...beams, ...plates];
 	const corner = [];
 	const sockets = [];
 	for (const x of [-1, 1]) {
@@ -352,7 +381,7 @@ function homelab(names) {
 		new THREE.CylinderGeometry(0.11, 0.11, H - 0.7, 10).translate(-W / 2 + 0.08, H / 2, z),
 		block(0.2, 0.3, 0.9, 0.06, 1).translate(-W / 2 + 0.03, 2.2, z + 0.3),
 	]);
-	const castings = merge(corner);
+	const hull = merge([...shell, ...corner]);
 	const dark = merge(sockets);
 	const rods = merge(locks);
 	const lampShape = block(0.5, 0.34, 0.14, 0.06, 1).translate(W / 2 - 1.55, H - 0.5, D / 2 + 0.03);
@@ -368,7 +397,7 @@ function homelab(names) {
 		const [x, y, z] = spots[i];
 		box.position.set(x, y, z);
 		const lampMat = new THREE.MeshStandardMaterial({ color: '#0a1a12', emissive: '#4dff9a', emissiveIntensity: 3 });
-		box.add(mesh(hull, mat), mesh(castings, mat), mesh(dark, material('#070909', 0.9)), mesh(rods, steel()), mesh(lampShape, lampMat));
+		box.add(mesh(hull, mat), mesh(dark, material('#070909', 0.9)), mesh(rods, steel()), mesh(lampShape, lampMat));
 		const side = canvas(1024, 294, (c) => {
 			c.fillStyle = ink;
 			c.textBaseline = 'middle';
@@ -386,9 +415,10 @@ function homelab(names) {
 		top.position.set(-0.9, H + 0.01, 0);
 		front.receiveShadow = top.receiveShadow = true;
 		box.add(front, top);
-		box.traverse((o) => (o.userData.stack = i));
+		const touch = zone(W, H, D, 0, H / 2, 0, { hover: (p) => station.onHover(p ? i : -1), press: () => station.restart(i) });
+		box.add(touch);
 		group.add(box);
-		return { box, y, lift: 0, name, lampMat };
+		return { box, y, lift: 0, name, lampMat, touch, since: 9 };
 	});
 
 	const packets = instances(block(1.1, 1.1, 1.1, 0.24), new THREE.MeshStandardMaterial({ color: '#3a2404', roughness: 0.3, emissive: '#ffad33', emissiveIntensity: 2.2 }), 14);
@@ -396,9 +426,13 @@ function homelab(names) {
 	group.add(packets);
 	let picked = -1;
 	let wave = 9;
-	return {
+	const station = {
 		group,
-		boxes,
+		zones: boxes.map((b) => b.touch),
+		onHover: () => {},
+		restart(i) {
+			boxes[i].since = 0;
+		},
 		pick(i) {
 			picked = i;
 		},
@@ -409,12 +443,15 @@ function homelab(names) {
 			wave += dt;
 			boxes.forEach((b, i) => {
 				const hop = wave - i * 0.07;
-				const target = i === picked ? 3.4 : hop > 0 && hop < 0.45 ? 3 : 0;
+				b.since += dt;
+				const kick = b.since < 0.5 ? 5 : 0;
+				const target = kick || (i === picked ? 3.4 : hop > 0 && hop < 0.45 ? 3 : 0);
+				b.box.rotation.y = Math.sin(b.since * 14) * 0.16 * Math.exp(-b.since * 4);
 				// the container on top moves along with the one below it
 				const below = i >= 9 ? boxes[i - 9].lift : 0;
 				b.lift = ease(b.lift, Math.max(target, below), 10, dt);
 				b.box.position.y = b.y + b.lift;
-				const restarting = hop > 0 && hop < 1.6;
+				const restarting = (hop > 0 && hop < 1.6) || b.since < 1.8;
 				b.lampMat.emissive.set(restarting ? '#ffab2e' : '#4dff9a');
 				b.lampMat.emissiveIntensity = restarting ? 3 + Math.sin(time * 30) * 3 : 2.4 + Math.sin(time * 2 + i * 2.1);
 			});
@@ -427,6 +464,7 @@ function homelab(names) {
 			packets.instanceMatrix.needsUpdate = true;
 		},
 	};
+	return station;
 }
 
 /** A small cinema. The film leader runs until new showtimes light up the seats. */
@@ -503,17 +541,17 @@ function imax() {
 	hall.add(mesh(merge(steps), carpet), mesh(merge(strips), glow('#ffa53d', 1.5)));
 
 	const curve = (w, h, d, r, bend) => {
-		const g = block(w, h, d, r, 4);
+		const g = block(w, h, d, r, 2);
 		const p = g.attributes.position;
 		for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + bend * (p.getX(i) / w) ** 2 + (p.getY(i) / h) * 0.55);
 		g.computeVertexNormals();
 		return g;
 	};
-	const cushions = merge([block(1.72, 0.66, 1.75, 0.3, 4).translate(0, 0.62, -0.15), curve(1.72, 1.85, 0.62, 0.28, -0.5).translate(0, 1, 0.72), curve(1.4, 0.72, 0.52, 0.25, -0.4).translate(0, 2.62, 1.18)]);
+	const cushions = merge([block(1.72, 0.66, 1.75, 0.3, 2).translate(0, 0.62, -0.15), curve(1.72, 1.85, 0.62, 0.28, -0.5).translate(0, 1, 0.72), curve(1.4, 0.72, 0.52, 0.25, -0.4).translate(0, 2.62, 1.18)]);
 	const frame = merge([
-		block(0.34, 0.24, 1.7, 0.11).translate(-1.14, 1.42, 0), block(0.34, 0.24, 1.7, 0.11).translate(1.14, 1.42, 0),
-		block(0.2, 1.4, 1, 0.07).translate(-1.14, 0.05, 0.25), block(0.2, 1.4, 1, 0.07).translate(1.14, 0.05, 0.25),
-		block(1.7, 2.3, 0.18, 0.08).rotateX(0.22).translate(0, 0.55, 1.12), block(1.2, 0.6, 1.1, 0.1),
+		block(0.34, 0.24, 1.7, 0.11, 1).translate(-1.14, 1.42, 0), block(0.34, 0.24, 1.7, 0.11, 1).translate(1.14, 1.42, 0),
+		block(0.2, 1.4, 1, 0.07, 1).translate(-1.14, 0.05, 0.25), block(0.2, 1.4, 1, 0.07, 1).translate(1.14, 0.05, 0.25),
+		block(1.7, 2.3, 0.18, 0.08, 1).rotateX(0.22).translate(0, 0.55, 1.12), block(1.2, 0.6, 1.1, 0.1, 1),
 	]);
 	const count = ROWS * COLUMNS;
 	const velvet = new THREE.MeshPhysicalMaterial({ color: '#ffffff', roughness: 0.75, sheen: 0.7, sheenRoughness: 0.4, sheenColor: new THREE.Color('#ffd9b0') });
@@ -563,9 +601,34 @@ function imax() {
 	);
 	hall.add(beam);
 
+	// a seat under the pointer lights up, a click books it
+	let finger = -1;
+	const booked = new Set();
+	const lifts = Array(count).fill(0);
+	const nearest = (p) => {
+		let best = -1;
+		let least = 4;
+		spots.forEach(([x, , z], i) => {
+			const d = Math.hypot(x - p.x, z - 2.5 - p.z);
+			if (d < least) [best, least] = [i, d];
+		});
+		return best;
+	};
+	const rows = zone(36, 2.4, 20, 0, 4.6, 2.4, {
+		hover: (p) => (finger = p ? nearest(p) : -1),
+		press(p) {
+			const i = nearest(p);
+			if (!booked.delete(i)) booked.add(i);
+		},
+	});
+	rows.rotation.x = -0.17;
+	const picture = zone(32, 16, 4, 0, 10, -14.5, { hover: () => {}, press: () => 'trigger' });
+	group.add(rows, picture);
+
 	let since = 2;
 	return {
 		group,
+		zones: [rows, picture],
 		trigger() {
 			since = 0;
 		},
@@ -579,10 +642,11 @@ function imax() {
 			spots.forEach(([x, y, z], i) => {
 				const delay = 0.25 + Math.hypot(x, z + 12) * 0.045;
 				const on = smooth(delay, delay + 0.3, since) * (1 - smooth(8.5 + delay * 0.4, 9.2 + delay * 0.4, since));
-				const hop = Math.sin(clamp((since - delay) / 0.45) * Math.PI) * 1.1;
+				lifts[i] = ease(lifts[i], i === finger ? 1 : 0, 16, dt);
+				const hop = Math.sin(clamp((since - delay) / 0.45) * Math.PI) * 1.1 + lifts[i] * 0.9;
 				place(seats, i, x, y + hop, z, { ry: -x * 0.012 });
 				place(frames, i, x, y + hop, z, { ry: -x * 0.012 });
-				seats.setColorAt(i, c.lerpColors(cloth1, free, on));
+				seats.setColorAt(i, c.lerpColors(cloth1, free, booked.has(i) ? 1 : Math.max(on, lifts[i])));
 			});
 			seats.instanceMatrix.needsUpdate = frames.instanceMatrix.needsUpdate = true;
 			seats.instanceColor.needsUpdate = true;
@@ -727,8 +791,19 @@ function westwing() {
 		height.push(height.at(-1));
 		if (drop) since = 0;
 	};
+	let finger = -1;
+	const lifts = Array(COUNT).fill(0);
+	const touch = [
+		zone(30, 19, 7, -5.5, 9.5, -4, {
+			hover: (p) => (finger = p ? clamp(Math.round((p.x + 5.5) / 1.94) + 7, 0, COUNT - 1) : -1),
+			press: () => 'trigger',
+		}),
+		zone(9.5, 19, 5, 16, 9.5, 0, { hover: () => {}, press: () => (since = 0) }),
+	];
+	group.add(...touch);
 	return {
 		group,
+		zones: touch,
 		trigger() {
 			if (price < 7.5) price = 12.5;
 			push(true);
@@ -747,15 +822,17 @@ function westwing() {
 				height[i] = ease(height[i], target[i], 7, dt);
 				const x = (i - 7 + slide) * 1.94;
 				const sx = i === COUNT - 1 ? 1 - slide * 0.6 : 1;
-				place(bars, i, x, 1.3, 0, { sy: height[i], sx });
-				place(caps, i, x, 1.3 + height[i] - 0.05, 0, { sx });
+				lifts[i] = ease(lifts[i], i === finger ? 1.8 : Math.abs(i - finger) === 1 && finger >= 0 ? 0.8 : 0, 14, dt);
+				const h = height[i] + lifts[i];
+				place(bars, i, x, 1.3, 0, { sy: h, sx });
+				place(caps, i, x, 1.3 + h - 0.05, 0, { sx });
 				c.lerpColors(cool, warm, smooth(6, 11, height[i]));
 				bars.setColorAt(i, c);
 				caps.setColorAt(i, c);
 			}
 			for (const m of [bars, caps]) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
 			seat = ease(seat, Math.max(target[COUNT - 1], target[COUNT - 2]), 6, dt);
-			chair.position.set(12.4, 1.72 + Math.max(seat, height[COUNT - 1], height[COUNT - 2]), 0);
+			chair.position.set(12.4, 1.72 + Math.max(seat, height[COUNT - 1] + lifts[COUNT - 1], height[COUNT - 2] + lifts[COUNT - 2]), 0);
 			chair.scale.y = 1.08 - 0.16 * Math.exp(-since * 5) * Math.cos(since * 22);
 			const map = since < 4.5 ? alert : idle;
 			if (glass.material.emissiveMap !== map) glass.material.emissiveMap = map;
@@ -818,7 +895,8 @@ function chat() {
 	board.position.set(-4, 0, 6.6);
 	board.rotation.y = 0.05;
 	board.add(mesh(slab(17.6, 0.75, 5.9, 0.6, 0.18), alloy));
-	board.add(repeat([[block(1.02, 0.55, 1.02, 0.16, 3).translate(0, 0.72, 0), material('#1d2224', 0.55)]], keys));
+	const caps = repeat([[block(1.02, 0.55, 1.02, 0.16, 2).translate(0, 0.72, 0), material('#1d2224', 0.55)]], keys).children[0];
+	board.add(caps);
 	board.add(mesh(block(4.5, 0.55, 1.02, 0.16).translate(-0.6, 0.72, 1.85), material('#e8431f', 0.5)));
 	group.add(board);
 
@@ -865,7 +943,7 @@ function chat() {
 		ctx.clip();
 		ctx.textBaseline = 'middle';
 		lines.forEach((l, i) => {
-			const y = 1010 - (lines.length - 1 - i) * 82 + offset * 82;
+			const y = 1010 - (lines.length - 1 - i) * 82;
 			ctx.globalAlpha = smooth(-20, 200, y);
 			if (l.own) {
 				ctx.fillStyle = COLOR.signal;
@@ -904,10 +982,26 @@ function chat() {
 		lines.push(line(own));
 		offset = 1;
 		clock = 0;
+		draw();
 	};
 	draw();
+	let finger = -1;
+	const depth = keys.map(() => 0);
+	const send = () => 'trigger';
+	const touch = [
+		zone(34, 21, 3, 0, 13, -6.5, { hover: () => {}, press: send }),
+		zone(12, 17, 2, 11, 12.2, 0.5, { hover: () => {}, press: send }),
+		zone(18, 2.4, 6.4, -4, 1, 6.6, {
+			hover(p) {
+				finger = p ? keys.reduce((best, [x, z], i) => (Math.hypot(x - 4 - p.x, z + 6.6 - p.z) < Math.hypot(keys[best][0] - 4 - p.x, keys[best][1] + 6.6 - p.z) ? i : best), 0) : -1;
+			},
+			press: send,
+		}),
+	];
+	group.add(...touch);
 	return {
 		group,
+		zones: touch,
 		trigger() {
 			push(true);
 			burst = 0;
@@ -918,9 +1012,15 @@ function chat() {
 			burst += dt;
 			if (clock > 1.3) push(false);
 			if (offset > 0) {
+				// the picture slides, so it is painted and uploaded only once per message
 				offset = Math.max(0, offset - dt * 5);
-				draw();
+				map.offset.y = (offset * 82) / 1080;
 			}
+			keys.forEach(([x, z], i) => {
+				depth[i] = ease(depth[i], i === finger ? 0.3 : 0, i === finger ? 30 : 8, dt);
+				place(caps, i, x, -depth[i], z);
+			});
+			caps.instanceMatrix.needsUpdate = true;
 			pane.position.set(11, 12.2 + Math.sin(time * 1.1) * 0.35, 0.5);
 			pane.rotation.y = -0.2 + Math.sin(time * 0.7) * 0.05;
 			paths.forEach(([x, up, z, delay, spin], i) => {

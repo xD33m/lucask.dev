@@ -90,11 +90,14 @@ export class Traces {
 					varying vec4 vData;
 					uniform float uTime;
 					uniform float uPower[${channels}];
-					uniform vec3 uPulse;`,
+					uniform vec3 uPulse;
+					uniform vec4 uWave;`,
 				)
 				.replace(
 					'#include <emissivemap_fragment>',
 					`#include <emissivemap_fragment>
+					float ring = (distance(vSpot.xz, uWave.xy) - uWave.z) / 5.0;
+					totalEmissiveRadiance += uPulse * exp(-ring * ring) * uWave.w * 5.0 * smoothstep(.2, .7, vData.w);
 					if (vData.y > -0.5) {
 						float power = uPower[int(vData.y + 0.5)];
 						float head = fract(vData.x / 30.0 - uTime * 0.42 + vData.z);

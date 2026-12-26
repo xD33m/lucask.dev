@@ -1,7 +1,31 @@
 @import './base.css';
 
-html {
-	scroll-behavior: smooth;
+/* One screen per project. The camera glides, so the page itself may jump. */
+@media (min-width: 52rem) and (min-height: 40rem) {
+	html {
+		scroll-snap-type: y proximity;
+	}
+
+	.scene {
+		scroll-snap-align: start;
+	}
+}
+
+body {
+	touch-action: pan-y;
+}
+
+.ready body {
+	cursor: grab;
+}
+
+.ready.hot body {
+	cursor: pointer;
+}
+
+.ready.dragging body {
+	cursor: grabbing;
+	user-select: none;
 }
 
 .stage,
@@ -44,6 +68,85 @@ html {
 	transition: color 0.4s;
 }
 
+/* Jumps to any section, so nobody has to scroll through all of them. */
+.rail {
+	position: fixed;
+	z-index: 3;
+	top: 50%;
+	right: 0.9rem;
+	display: grid;
+	transform: translateY(-50%);
+}
+
+.rail a {
+	position: relative;
+	padding: 0.5rem;
+	font-size: 0;
+}
+
+.rail a::before {
+	content: '';
+	display: block;
+	width: 0.55rem;
+	height: 0.55rem;
+	border: 2px solid currentcolor;
+	transition: background 0.2s, transform 0.2s;
+}
+
+.rail a.on::before {
+	background: currentcolor;
+	transform: rotate(45deg) scale(1.25);
+}
+
+.rail a:hover,
+.rail a:focus-visible {
+	font-size: 0.9rem;
+	font-weight: 700;
+	line-height: 1;
+	text-decoration: none;
+}
+
+.rail a:hover::before,
+.rail a:focus-visible::before {
+	background: var(--gold);
+}
+
+.rail span {
+	position: absolute;
+	top: 50%;
+	right: 100%;
+	padding: 0.45rem 0.7rem;
+	white-space: nowrap;
+	color: var(--ink);
+	background: var(--gold);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(-50%);
+}
+
+.rail a:hover span,
+.rail a:focus-visible span {
+	opacity: 1;
+}
+
+.at-contact .rail {
+	color: var(--ink);
+}
+
+@media (max-width: 52rem), (max-height: 34rem) {
+	.rail {
+		display: none;
+	}
+}
+
+.hint {
+	color: var(--silk-soft);
+}
+
+.no-3d .hint {
+	display: none;
+}
+
 .skip {
 	position: fixed;
 	z-index: 4;
@@ -83,7 +186,8 @@ main h2 {
 }
 
 .scene {
-	min-height: 190vh;
+	min-height: 100vh;
+	min-height: 100svh;
 	padding: 0 var(--edge);
 }
 
@@ -187,17 +291,14 @@ main h2 {
 	cursor: default;
 }
 
-.stacks li.on {
+.stacks li.on,
+.tools li.on {
 	color: var(--gold);
 }
 
 .tools {
 	color: var(--silk);
 	font-weight: 600;
-}
-
-.stack {
-	min-height: 260vh;
 }
 
 .more .text {
@@ -235,10 +336,6 @@ main h2 {
 
 .at-contact .shade {
 	opacity: 0;
-}
-
-.contact {
-	min-height: 150vh;
 }
 
 .contact .text {
@@ -350,6 +447,24 @@ footer {
 	}
 }
 
+/* Short phones: keep the model visible above the text. */
+@media (max-aspect-ratio: 1/1) and (max-height: 46rem) {
+	.text {
+		gap: 0.6rem;
+		padding-bottom: 1.2rem;
+		font-size: 0.94rem;
+	}
+
+	.scene h2 {
+		font-size: 1.8rem;
+		margin: 0;
+	}
+
+	.scene .tech {
+		display: none;
+	}
+}
+
 @media (max-width: 26rem) {
 	.bar nav {
 		font-size: 0.92rem;
@@ -373,20 +488,12 @@ footer {
 		font-size: 0.9rem;
 	}
 
-	.scene {
-		min-height: calc(100vh + 34rem);
-	}
-
 	.text {
 		padding: 3.5rem 0 1.5rem;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	html {
-		scroll-behavior: auto;
-	}
-
 	*,
 	*::before,
 	*::after {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
-	COLOR, block, canvas, clamp, extrude, finish, font, glow, gold, instances, lathe, material, merge, mesh, place, plastic, polygon,
-	print, random, repeat, roundedRect, slab, steel, texture, tin,
+	COLOR, block, canvas, clamp, ease, extrude, finish, font, glow, gold, instances, lathe, material, merge, mesh, place, plastic, polygon,
+	print, random, repeat, roundedRect, slab, steel, texture, tin, zone,
 } from './kit.js';
 import { can, capacitor, chip, coil, crystal, flatSocket, lamp, resistor, screw, shield } from './parts.js';
 import { Traces } from './traces.js';
@@ -110,7 +110,8 @@ function processor() {
 		etch(c, '#000');
 	});
 	const lid = merge([slab(30, 0.9, 30, 1.8, 0.2), slab(27.4, 2.7, 27.4, 1.6, 0.62)]);
-	group.add(mesh(lid, material('#c6cbc8', 0.3, 1), 0, 1.4));
+	const cap = new THREE.Group();
+	cap.add(mesh(lid, material('#c6cbc8', 0.3, 1), 0, 1.4));
 	const top = new THREE.Mesh(
 		new THREE.PlaneGeometry(26.2, 26.2).rotateX(-Math.PI / 2),
 		new THREE.MeshPhysicalMaterial({
@@ -120,8 +121,19 @@ function processor() {
 	);
 	top.position.y = 4.105;
 	top.receiveShadow = true;
-	group.add(top);
-	return group;
+	cap.add(top);
+	group.add(cap);
+
+	// the lid floats up and leans towards the pointer
+	let finger = null;
+	const touch = zone(30, 5, 30, 0, 3, 0, { hover: (p) => (finger = p && p.clone().sub(group.position)) });
+	group.add(touch);
+	const update = (dt) => {
+		cap.position.y = ease(cap.position.y, finger ? 1.1 : 0, 9, dt);
+		cap.rotation.x = ease(cap.rotation.x, finger ? finger.z * 0.006 : 0, 9, dt);
+		cap.rotation.z = ease(cap.rotation.z, finger ? -finger.x * 0.006 : 0, 9, dt);
+	};
+	return { group, touch, update };
 }
 
 /** A pressed steel shell with real openings. The front looks to +x. */
@@ -223,14 +235,39 @@ function header(tools) {
 	const pin = merge([block(1.2, 9, 1.2, 0.1, 1), new THREE.CylinderGeometry(0.28, 0.84, 0.9, 4).rotateY(Math.PI / 4).translate(0, 9.4, 0)]);
 	const cup = lathe([[0.55, 0], [1.05, 0], [1, 0.12], [0.62, 0.16], [0.55, 0]], 20);
 	const spots = Array.from({ length: 40 }, (_, i) => [-96 + (i >> 1) * 6, i % 2 ? -58.35 : -63.65]);
-	group.add(repeat([[cell.translate(0, 0.35, 0), plastic()], [pin.translate(0, 2.8, 0), gold()], [cup.translate(0, 4.3, 0), material('#0a0c0c', 0.7)]], spots));
+	const rows = repeat([[cell.translate(0, 0.35, 0), plastic()], [pin.translate(0, 2.8, 0), gold()], [cup.translate(0, 4.3, 0), material('#0a0c0c', 0.7)]], spots);
+	group.add(rows);
+	const pins = rows.children[1];
 	tools.forEach((name, i) => {
 		const label = print(name, 2.5, { align: 'right', weight: 700 });
 		label.rotation.y = Math.PI / 2;
 		label.position.set(-90 + i * 6, 0.12, -54);
 		group.add(label);
 	});
-	return group;
+
+	// the pins of the chosen tool rise
+	const tool = {
+		chosen: -1,
+		onHover: () => {},
+		group,
+		touch: zone(tools.length * 6, 9, 24, -90 + (tools.length - 1) * 3, 4, -54, {
+			hover: (p) => tool.onHover(p ? clamp(Math.round((p.x + 90) / 6), 0, tools.length - 1) : -1),
+		}),
+		update(dt) {
+			let moved = false;
+			lifts.forEach((lift, i) => {
+				const next = ease(lift, (i >> 1) - 1 === tool.chosen ? 4 : 0, 12, dt);
+				if (Math.abs(next - lift) < 0.001) return;
+				lifts[i] = next;
+				moved = true;
+				place(pins, i, spots[i][0], next, spots[i][1]);
+			});
+			if (moved) pins.instanceMatrix.needsUpdate = true;
+		},
+	};
+	const lifts = spots.map(() => 0);
+	group.add(tool.touch);
+	return tool;
 }
 
 /** Fills the free areas with routing and parts, and remembers what the printing has to say about them. */
@@ -275,7 +312,7 @@ function population(traces) {
 		['J3', 52, 13, 24, 5, flatSocket(22)],
 	];
 	for (const [name, x, z, w, d, layers] of big) {
-		group.add(repeat(layers, [[x, z]]));
+		group.add(repeat(layers, [[x, z]], 0.6));
 		block2(x, z, w, d, 2.4);
 		notes.push({ name, x, z, w: w + 2.4, d: d + 1.6 });
 	}
@@ -298,7 +335,7 @@ function population(traces) {
 			notes.push({ name: `${kind}${number[kind]++}`, x: px, z: pz, w: 4.6, d: 2.3, turned, small: true });
 		}
 	}
-	for (const [kind, layers] of kinds) group.add(repeat(layers, spots[kind]));
+	for (const [kind, layers] of kinds) group.add(repeat(layers, spots[kind], 1));
 
 	const lamps = [[-104, 24, '#4dff8f', 'ACT'], [-104, 28, '#ff4a30', 'PWR']];
 	for (const [x, z, color, name] of lamps) {
@@ -429,14 +466,20 @@ export function createBoard(tools, detail) {
 	vias3d.castShadow = false;
 
 	const posts = repeat([[lathe([[0, -13], [3.2, -13], [3.4, -12.8], [3.4, -3.4], [3.2, -3.2], [0, -3.2]], 6), gold()]], HOLES);
-	group.add(posts, board, rings, copper, vias3d, processor(), sockets(), header(tools), parts, repeat(screw(), HOLES));
+	const chipset = processor();
+	const tool = header(tools);
+	group.add(posts, board, rings, copper, vias3d, chipset.group, sockets(), tool.group, parts, repeat(screw(), HOLES));
 
 	const powers = CHANNELS.map(() => 0);
 	return {
 		group,
+		tool,
+		zones: [chipset.touch, tool.touch],
 		/** `focus` names the station in view; `all` lights every bus for the overview. */
 		update(time, dt, focus, all) {
 			uniforms.uTime.value = time;
+			chipset.update(dt);
+			tool.update(dt);
 			CHANNELS.forEach((name, i) => {
 				const target = Math.max(all, name === focus ? 1 : 0.15);
 				powers[i] += (target - powers[i]) * clamp(dt * 3);

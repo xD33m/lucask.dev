@@ -1,7 +1,7 @@
 /** The standard parts of a circuit board. Every function returns layers for `repeat`: [[geometry, material], …]. */
 import * as THREE from 'three';
 import {
-	block, canvas, extrude, font, glow, lathe, material, merge, plastic, polygon, roundedRect, slab, steel, texture, tin,
+	block, canvas, extrude, finish, font, glow, lathe, material, merge, plastic, polygon, roundedRect, slab, steel, texture, tin,
 } from './kit.js';
 
 /** Solder that climbs from the board up to a part's end face, as seen from the side. */
@@ -11,7 +11,7 @@ function fillet(length, height, width) {
 	s.lineTo(length, 0);
 	s.quadraticCurveTo(length * 0.25, height * 0.18, 0, height);
 	s.lineTo(0, 0);
-	return extrude(s, width, 0).translate(0, 0, -width / 2);
+	return extrude(s, width, 0, 3).translate(0, 0, -width / 2);
 }
 
 const ends = (l, w, h) => {
@@ -22,17 +22,17 @@ const ends = (l, w, h) => {
 export function resistor() {
 	const [l, w, h] = [2.7, 1.35, 0.62];
 	return [
-		[block(l - 0.7, h, w * 0.98, 0.08), material('#e4e2da', 0.6)],
-		[block(l - 0.95, 0.1, w * 0.9, 0.05).translate(0, h - 0.03, 0), material('#101314', 0.32)],
-		[merge([...[1, -1].map((s) => block(0.5, h + 0.05, w + 0.04, 0.1).translate((s * (l - 0.5)) / 2, 0, 0)), ...ends(l, w, h)]), tin()],
+		[block(l - 0.7, h, w * 0.98, 0.08, 1), material('#e4e2da', 0.6)],
+		[block(l - 0.95, 0.1, w * 0.9, 0.05, 1).translate(0, h - 0.03, 0), material('#101314', 0.32)],
+		[merge([...[1, -1].map((s) => block(0.5, h + 0.05, w + 0.04, 0.1, 1).translate((s * (l - 0.5)) / 2, 0, 0)), ...ends(l, w, h)]), tin()],
 	];
 }
 
 export function capacitor() {
 	const [l, w, h] = [2.7, 1.45, 1.35];
 	return [
-		[block(l - 0.8, h * 0.96, w * 0.96, 0.12), material('#a08057', 0.42)],
-		[merge([...[1, -1].map((s) => block(0.6, h, w, 0.2).translate((s * (l - 0.6)) / 2, 0, 0)), ...ends(l, w, h)]), tin()],
+		[block(l - 0.8, h * 0.96, w * 0.96, 0.12, 2), material('#a08057', 0.42)],
+		[merge([...[1, -1].map((s) => block(0.6, h, w, 0.2, 2).translate((s * (l - 0.6)) / 2, 0, 0)), ...ends(l, w, h)]), tin()],
 	];
 }
 
@@ -57,9 +57,12 @@ export function marking(lines, w, d, color = '#8f9a98') {
 		c.arc(cw * 0.1, ch * 0.9, size * 0.25, 0, 7);
 		c.fill();
 	});
-	const mat = new THREE.MeshStandardMaterial({
-		map: texture(ctx), transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
-	});
+	const mat = finish(
+		new THREE.MeshStandardMaterial({
+			map: texture(ctx), transparent: true, roughness: 0.7, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+		}),
+		{ relief: 0 },
+	);
 	return [new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), mat];
 }
 

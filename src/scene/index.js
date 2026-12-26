@@ -4,7 +4,7 @@ import {
 	BloomEffect, DepthOfFieldEffect, EffectComposer, EffectPass, RenderPass, SMAAEffect, ToneMappingEffect, ToneMappingMode, VignetteEffect,
 } from 'postprocessing';
 import { createBoard } from './board.js';
-import { COLOR, clamp, ease, mix, smooth } from './kit.js';
+import { COLOR, TOUCH, clamp, ease, mix, smooth } from './kit.js';
 import { createStations } from './stations.js';
 
 /**
@@ -21,7 +21,7 @@ const VIEWS = {
 	imax: { from: [-22, 36, 94], to: [-1, 8, 42], size: [48, 34], side: 0.2 },
 	westwing: { from: [-34, 30, 98], to: [-51, 7, 43], size: [50, 34], side: 0.2 },
 	chat: { from: [-104, 25, 55], to: [-82, 9, -2], size: [48, 34], side: 0.2 },
-	stack: { from: [28, 40, -14], to: [-14, 1, -52], size: [52, 36], side: 0.16, pan: [-56, 0, 0] },
+	stack: { from: [3, 40, -14], to: [-39, 1, -52], size: [52, 36], side: 0.16 },
 	more: { from: [-58, 92, -10], to: [-60, 0, -34], size: [70, 50], side: 0 },
 	contact: {
 		from: [54, 172, 164], to: [-4, 0, 20], size: [246, 176], side: 0,
@@ -32,11 +32,11 @@ const VIEWS = {
 const LENS = 30;
 /** From best to fastest. A slow device steps down until the picture runs smoothly. */
 const QUALITY = [
-	{ ratio: 2, shadow: 4096, samples: 4, occlusion: 'High', blur: true },
-	{ ratio: 1.5, shadow: 4096, samples: 4, occlusion: 'Medium', blur: true },
+	{ ratio: 2, shadow: 4096, samples: 4, occlusion: 'Medium', blur: true },
+	{ ratio: 1.5, shadow: 4096, samples: 4, occlusion: 'Low', blur: true },
 	{ ratio: 1.25, shadow: 2048, samples: 0, occlusion: 'Low', blur: false },
 	{ ratio: 1, shadow: 2048, samples: 0, occlusion: null, blur: false },
-	{ ratio: 0.8, shadow: 0, samples: 0, occlusion: null, blur: false },
+	{ ratio: 0.8, shadow: 1024, samples: 0, occlusion: null, blur: false },
 ];
 
 // Three takes 5 samples per shadow. 16 over a wider disk give the soft edge of a large lamp.
@@ -86,6 +86,12 @@ function studio(renderer) {
 	return map;
 }
 
+/** Lets the browser scroll and paint between two pieces of work. */
+const rest = () => new Promise((done) => setTimeout(done));
+
+/** More pixels than this look no better, but cost time on large screens. */
+const MAX_PIXELS = 5e6;
+
 export async function createScene({ host, tools, stacks, still }) {
 	await Promise.all(['900 expanded 100px', '700 expanded 100px', '500 expanded 100px', '800 100px'].map((f) => document.fonts.load(`${f} "Mona Sans Variable"`)));
 
@@ -93,6 +99,7 @@ export async function createScene({ host, tools, stacks, still }) {
 	renderer.toneMapping = THREE.NoToneMapping; // the last effect does it
 	renderer.shadowMap.enabled = true;
 	renderer.shadowMap.type = THREE.PCFShadowMap;
+	renderer.shadowMap.autoUpdate = false; // see frame()
 	host.append(renderer.domElement);
 
 	const scene = new THREE.Scene();
@@ -119,7 +126,9 @@ export async function createScene({ host, tools, stacks, still }) {
 
 	const small = matchMedia('(max-width: 800px)').matches || renderer.capabilities.maxTextureSize < 8192;
 	const board = createBoard(tools, small ? 12 : 24);
+	await rest();
 	const stations = createStations(stacks);
+	await rest();
 	scene.add(board.group, ...Object.values(stations).map((s) => s.group));
 
 	const camera = new THREE.PerspectiveCamera(LENS, 1, 4, 1800);
@@ -138,19 +147,27 @@ export async function createScene({ host, tools, stacks, still }) {
 
 	const [eye, target, a, b] = [0, 0, 0, 0].map(() => new THREE.Vector3());
 	const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
+	/** What the camera shows now. It glides after the place that the scroll position asks for. */
+	const now = { eye: new THREE.Vector3(), target: new THREE.Vector3(), right: 0, lift: 0, open: 0, fresh: true };
+	/** Turned by dragging. */
+	const orbit = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, held: false };
+	const arm = new THREE.Spherical();
+	const frustum = new THREE.Frustum();
+	const sphere = new THREE.Sphere();
+	const matrix = new THREE.Matrix4();
+	let count = 0;
 	let [width, height] = [1, 1];
 	let level = matchMedia('(max-width: 800px)').matches ? 1 : 0;
 
 	function applyQuality() {
 		const { ratio, shadow, samples, occlusion: ao, blur } = QUALITY[level];
-		renderer.setPixelRatio(Math.min(devicePixelRatio, ratio));
+		renderer.setPixelRatio(Math.min(devicePixelRatio, ratio, Math.sqrt(MAX_PIXELS / (width * height))));
 		composer.setSize(width, height, false);
 		if (composer.multisampling !== samples) composer.multisampling = samples;
 		occlusion.enabled = Boolean(ao);
 		if (ao) occlusion.setQualityMode(ao);
 		blurPass.enabled = blur;
-		key.castShadow = shadow > 0;
-		if (shadow && key.shadow.mapSize.x !== shadow) {
+		if (key.shadow.mapSize.x !== shadow) {
 			key.shadow.mapSize.set(shadow, shadow);
 			key.shadow.map?.dispose();
 			key.shadow.map = null;
@@ -174,54 +191,67 @@ export async function createScene({ host, tools, stacks, still }) {
 		return Math.max(need / base, 0.62);
 	}
 
-	function pose(name, progress, outEye, outTarget) {
+	function pose(name, outEye, outTarget) {
 		const v = (camera.aspect < 1 && VIEWS[name].tall) || VIEWS[name];
 		outTarget.fromArray(v.to);
 		outEye.fromArray(v.from).sub(outTarget);
 		outEye.multiplyScalar(distance(v, outEye.length())).add(outTarget);
-		if (v.pan) {
-			const shift = new THREE.Vector3().fromArray(v.pan).multiplyScalar(progress);
-			outEye.add(shift);
-			outTarget.add(shift);
-		}
 		return v;
 	}
 
 	/**
-	 * `from` and `to` are section names, `t` the way between them, `progress` the way through a section.
+	 * `from` and `to` are section names, `t` the way between them. `snap` shows the place at once instead of gliding there.
 	 * `motion` is the time step of the models. It is 0 while they stand still for visitors who prefer less motion.
 	 */
 	function frame(shot, time, dt, motion = dt) {
-		const v1 = pose(shot.from, shot.progress, a, eye);
+		const v1 = pose(shot.from, a, eye);
 		target.copy(eye);
 		eye.copy(a);
-		const v2 = pose(shot.to, shot.to === shot.from ? shot.progress : 0, a, b);
+		const v2 = pose(shot.to, a, b);
 		const t = shot.t;
-		const hop = Math.sin(t * Math.PI) * Math.min(target.distanceTo(b) * 0.22, 26);
-		eye.lerp(a, t).y += hop;
+		eye.lerp(a, t).y += Math.sin(t * Math.PI) * Math.min(target.distanceTo(b) * 0.18, 20);
 		target.lerp(b, t);
-
-		pointer.sx = ease(pointer.sx, pointer.x, 3, dt);
-		pointer.sy = ease(pointer.sy, pointer.y, 3, dt);
-		const reach = eye.distanceTo(target);
-		camera.position.copy(eye);
-		camera.position.x += pointer.sx * reach * 0.07;
-		camera.position.y += pointer.sy * reach * 0.045;
-		camera.lookAt(target);
-
+		const tall = camera.aspect < 1;
 		const lift = (v) => v.lift ?? (v.side ? 0.22 : 0);
-		if (camera.aspect < 1) camera.setViewOffset(width, height, 0, mix(lift(v1), lift(v2), t) * height, width, height);
-		else camera.setViewOffset(width, height, (shot.centered ? 0 : -mix(v1.side, v2.side, t)) * width, 0, width, height);
+		const right = tall || shot.centered ? 0 : mix(v1.side, v2.side, t);
+		const up = tall ? mix(lift(v1), lift(v2), t) : 0;
+		const day = shot.to === 'contact' ? smooth(0.35, 1, t) : 0;
 
-		const open = shot.to === 'contact' ? smooth(0.35, 1, t) : 0;
+		const pull = shot.snap || still || now.fresh ? 1 : 1 - Math.exp(-7.5 * dt);
+		now.fresh = false;
+		now.eye.lerp(eye, pull);
+		now.target.lerp(target, pull);
+		now.right = mix(now.right, right, pull);
+		now.lift = mix(now.lift, up, pull);
+		now.open = mix(now.open, day, pull);
+		const { open } = now;
+
+		if (!orbit.held) {
+			orbit.toYaw = ease(orbit.toYaw, 0, 1.6, dt);
+			orbit.toPitch = ease(orbit.toPitch, 0, 1.6, dt);
+		}
+		orbit.yaw = ease(orbit.yaw, orbit.toYaw, 14, dt);
+		orbit.pitch = ease(orbit.pitch, orbit.toPitch, 14, dt);
+		pointer.sx = ease(pointer.sx, pointer.x, 5, dt);
+		pointer.sy = ease(pointer.sy, pointer.y, 5, dt);
+		arm.setFromVector3(a.copy(now.eye).sub(now.target));
+		const reach = arm.radius;
+		arm.theta += orbit.yaw + pointer.sx * 0.07;
+		arm.phi = clamp(arm.phi + orbit.pitch - pointer.sy * 0.045, 0.12, 1.42);
+		camera.position.setFromSpherical(arm).add(now.target);
+		camera.lookAt(now.target);
+		camera.setViewOffset(width, height, -now.right * width, now.lift * height, width, height);
+		camera.updateMatrixWorld();
+		frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+
 		scene.background.lerpColors(haze, mint, open);
 		scene.fog.color.copy(scene.background);
 		scene.fog.near = reach * 1.05 + open * 400;
 		scene.fog.far = reach * 3.1 + open * 700;
 
 		const spread = clamp(reach * 0.62, 48, 150);
-		key.target.position.copy(target);
-		key.position.set(target.x - 66, 104, target.z + 40);
+		key.target.position.copy(now.target);
+		key.position.set(now.target.x - 66, 104, now.target.z + 40);
 		const s = key.shadow.camera;
 		if (Math.abs(s.right - spread) > 1) {
 			Object.assign(s, { left: -spread, right: spread, top: spread, bottom: -spread, near: 10, far: 330 });
@@ -231,8 +261,15 @@ export async function createScene({ host, tools, stacks, still }) {
 		const focus = t < 0.5 ? shot.from : shot.to;
 		board.update(time, dt, focus, focus === 'intro' ? 0.8 : open);
 		for (const [name, station] of Object.entries(stations)) {
-			if (open > 0 || name === shot.from || name === shot.to) station.update(time, name === 'watchtime' ? dt : motion);
+			// a little larger than the station, so that shadows from outside the picture stay
+			sphere.center.copy(station.group.position).setY(8);
+			sphere.radius = 42;
+			station.group.visible = shot.warm || frustum.intersectsSphere(sphere);
+			if (station.group.visible) station.update(time, name === 'watchtime' ? dt : motion);
 		}
+		feel(dt);
+		// The lamp stands still, so shadows that are one frame old look the same and save a third of the work.
+		renderer.shadowMap.needsUpdate = shot.snap || count++ % 2 === 0;
 		floor.material.color.copy(scene.background).multiplyScalar(mix(0.75, 0.95, open));
 		scene.environmentIntensity = mix(0.85, 0.6, open);
 		vignette.darkness = mix(0.55, 0.15, open);
@@ -242,12 +279,71 @@ export async function createScene({ host, tools, stacks, still }) {
 		composer.render(dt);
 	}
 
+	const ray = new THREE.Raycaster();
+	const mouse = new THREE.Vector2();
+	const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+	const spot = new THREE.Vector3();
+	const zones = [
+		...board.zones.map((m) => ({ m, name: null, group: board.group })),
+		...Object.entries(stations).flatMap(([name, s]) => s.zones.map((m) => ({ m, name, group: s.group }))),
+	];
+	const boxes = zones.map((z) => z.m);
+	const finger = { x: 0, y: 0, on: false };
+	let hovered = null;
+	let ripple = 9;
+
+	/** Finds what is under the pointer. Only invisible boxes are tested, so this costs next to nothing. */
+	function aim() {
+		mouse.set((finger.x / width) * 2 - 1, 1 - (finger.y / height) * 2);
+		ray.setFromCamera(mouse, camera);
+		const hit = ray.intersectObjects(boxes, false)[0];
+		if (!hit) return null;
+		const zone = zones[boxes.indexOf(hit.object)];
+		return { ...zone, point: zone.group.worldToLocal(hit.point.clone()) };
+	}
+
+	/** Passes the pointer on to the models and to the loose parts on the board. */
+	function feel(dt) {
+		const hit = finger.on && !orbit.held ? aim() : null;
+		if (hovered && hovered.m !== hit?.m) hovered.m.userData.hover(null);
+		hit?.m.userData.hover(hit.point);
+		hovered = hit;
+		const { uTouch, uWave } = TOUCH;
+		const onBoard = finger.on && !hit && ray.ray.intersectPlane(ground, spot);
+		if (onBoard) uTouch.value.set(ease(uTouch.value.x, spot.x, 18, dt), ease(uTouch.value.y, spot.z, 18, dt), uTouch.value.z);
+		uTouch.value.z = ease(uTouch.value.z, onBoard && !still ? 1 : 0, 10, dt);
+		ripple += dt;
+		uWave.value.z = ripple * 75;
+		uWave.value.w = still ? 0 : Math.exp(-ripple * 1.7) * smooth(3, 2, ripple);
+	}
+
 	resize();
 	for (const s of Object.values(stations)) for (let i = 0; i < 40; i++) s.update(i / 20, 0.05);
 
-	const ray = new THREE.Raycaster();
-	const mouse = new THREE.Vector2();
-	let slow = 0;
+	/**
+	 * Hands every shader, texture and shape to the graphics card while the still picture is showing.
+	 * Otherwise that happens when a model first comes into view, and the scrolling stops for it.
+	 */
+	const culled = [];
+	const textures = new Set();
+	scene.traverse((o) => {
+		if (o.isMesh && o.frustumCulled) culled.push(o);
+		for (const value of Object.values(o.material ?? {})) if (value?.isTexture) textures.add(value);
+	});
+	for (const map of textures) {
+		renderer.initTexture(map);
+		await rest();
+	}
+	for (const o of culled) o.frustumCulled = false;
+	renderer.setRenderTarget(composer.inputBuffer);
+	await renderer.compileAsync(scene, camera);
+	renderer.setRenderTarget(null);
+	frame({ from: 'intro', to: 'intro', t: 0, snap: true, warm: true }, 0, 0);
+	for (const o of culled) o.frustumCulled = true;
+
+	/** The latest frame times. The quality only drops when most of them are slow, not after a single hiccup. */
+	let times = [];
+	let sum = 0;
 	return {
 		canvas: renderer.domElement,
 		stations,
@@ -258,11 +354,34 @@ export async function createScene({ host, tools, stacks, still }) {
 			pointer.x = x;
 			pointer.y = y;
 		},
-		/** The homelab container under the pointer, or -1. */
-		containerAt(x, y) {
-			mouse.set((x / width) * 2 - 1, 1 - (y / height) * 2);
-			ray.setFromCamera(mouse, camera);
-			return ray.intersectObject(stations.homelab.group, true).find((h) => h.object.userData.stack !== undefined)?.object.userData.stack ?? -1;
+		tool: board.tool,
+		/** Follows the pointer. Without a position it lets go. */
+		point(x, y) {
+			finger.on = x !== undefined;
+			if (finger.on) [finger.x, finger.y] = [x, y];
+		},
+		/** True if something that reacts to a click is under the pointer. */
+		get hot() {
+			return Boolean(hovered?.m.userData.press);
+		},
+		/** Starts, continues and ends turning the view. */
+		turn(dx, dy) {
+			orbit.held = dx !== undefined;
+			if (!orbit.held) return;
+			orbit.toYaw = clamp(orbit.toYaw - dx * 0.005, -1.1, 1.1);
+			orbit.toPitch = clamp(orbit.toPitch - dy * 0.004, -0.5, 0.5);
+		},
+		/** A click. Returns the name of the station whose main action it asks for. */
+		press(x, y) {
+			this.point(x, y);
+			const hit = aim();
+			const point = hit ? hit.point.clone().add(hit.group.position) : ray.ray.intersectPlane(ground, spot);
+			const answer = hit?.m.userData.press?.(hit.point);
+			if (point) {
+				TOUCH.uWave.value.set(point.x, point.z, 0, 1);
+				ripple = 0;
+			}
+			return answer === 'trigger' ? hit.name : null;
 		},
 		/** Where a point above a station lands on the screen, for the labels in the overview. */
 		project(name) {
@@ -272,14 +391,16 @@ export async function createScene({ host, tools, stacks, still }) {
 		},
 		/** Steps the quality down when frames keep taking too long. Returns false if even the last step is too slow. */
 		watchSpeed(ms) {
-			const last = level === QUALITY.length - 1;
-			slow = Math.max(0, slow + (ms > 24 ? Math.min(ms / 24, 20) : -1));
-			if (last) return ms < 70 || slow < 200;
-			if (slow > 60) {
-				level = Math.min(level + (ms > 200 ? 3 : 1), QUALITY.length - 1);
-				slow = 0;
-				applyQuality();
-			}
+			times.push(ms);
+			sum += ms;
+			if (times.length < 60 && (sum < 4000 || times.length < 8)) return true;
+			const typical = times.sort((x, y) => x - y)[times.length >> 1];
+			times = [];
+			sum = 0;
+			if (typical < 22) return true;
+			if (level === QUALITY.length - 1) return typical < 70;
+			level = Math.min(level + (typical > 60 ? 2 : 1), QUALITY.length - 1);
+			applyQuality();
 			return true;
 		},
 	};
