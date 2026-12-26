@@ -8,12 +8,15 @@ const home = read('index.html');
 test('the pages linked from the stores and from Google Play exist', () => {
 	assert.match(read('privacy.html'), /<h1>Privacy Policy<\/h1>/);
 	assert.match(read('privacy.html'), /<section id="android">/);
+	assert.match(read('privacy.html'), /<section id="browsers">/);
 	assert.match(read('tos.html'), /<h1>Terms of Service<\/h1>/);
 	assert.match(read('delete-account.html'), /Delete my Watchtime Tracker account/);
 });
 
-test('every link inside the page has a target', () => {
-	for (const [, id] of home.matchAll(/href="#([^"]+)"/g)) assert.match(home, new RegExp(`id="${id}"`), id);
+test('every link inside a page has a target', () => {
+	for (const page of [home, read('privacy.html')]) {
+		for (const [, id] of page.matchAll(/href="#([^"]+)"/g)) assert.match(page, new RegExp(`id="${id}"`), id);
+	}
 });
 
 test('every section has a camera view and still pictures', () => {
