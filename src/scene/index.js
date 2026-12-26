@@ -391,6 +391,12 @@ export async function createScene({ host, tools, stacks, still }) {
 		},
 		/** Steps the quality down when frames keep taking too long. Returns false if even the last step is too slow. */
 		watchSpeed(ms) {
+			// Browsers slow down windows in the background, which says nothing about the device.
+			if (!document.hasFocus()) {
+				times = [];
+				sum = 0;
+				return true;
+			}
 			times.push(ms);
 			sum += ms;
 			if (times.length < 60 && (sum < 4000 || times.length < 8)) return true;
