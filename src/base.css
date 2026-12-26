@@ -1,0 +1,95 @@
+@import '@fontsource-variable/mona-sans/wdth.css';
+
+:root {
+	--mask: #0b403b;
+	--mask-deep: #072c29;
+	--silk: #eef6f0;
+	--silk-soft: #c3dad3;
+	--gold: #e9b550;
+	--ink: #0a2b28;
+	--cut: 0.7rem;
+	font-family: 'Mona Sans Variable', system-ui, sans-serif;
+	font-size: clamp(1rem, 0.94rem + 0.28vw, 1.2rem);
+	line-height: 1.5;
+	color: var(--silk);
+	background: var(--mask);
+	-webkit-text-size-adjust: 100%;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+ul {
+	margin: 0;
+	padding: 0;
+}
+
+h1,
+h2 {
+	font-stretch: 125%;
+	font-weight: 850;
+	line-height: 1.02;
+	letter-spacing: -0.025em;
+	text-wrap: balance;
+}
+
+a {
+	color: inherit;
+	text-decoration-thickness: 0.08em;
+	text-underline-offset: 0.25em;
+}
+
+a:hover {
+	text-decoration-thickness: 0.16em;
+}
+
+:focus-visible {
+	outline: 3px solid var(--gold);
+	outline-offset: 4px;
+}
+
+.bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem 1.5rem;
+	padding: 1.1rem var(--edge);
+}
+
+.bar a {
+	display: inline-block;
+	padding: 0.5rem 0;
+	text-decoration: none;
+}
+
+.bar nav a:hover {
+	text-decoration: underline;
+}
+
+.bar nav {
+	display: flex;
+	gap: clamp(1rem, 2.5vw, 2rem);
+	font-weight: 550;
+}
+
+.home {
+	font-stretch: 125%;
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+:root {
+	--edge: clamp(1.15rem, 4.5vw, 4.5rem);
+}
