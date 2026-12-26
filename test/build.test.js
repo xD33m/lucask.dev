@@ -23,6 +23,8 @@ test('every section has a camera view and still pictures', () => {
 	const scene = readFileSync(new URL('../src/scene/index.js', import.meta.url), 'utf8');
 	const views = [...home.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
 	assert.equal(views.length, 10);
+	for (const [, view] of home.matchAll(/data-pin="([^"]+)"/g)) assert.ok(views.includes(view), view);
+	assert.equal([...home.matchAll(/data-pin=/g)].length, 6);
 	for (const view of views) {
 		assert.match(scene, new RegExp(`\\t${view}: \\{`), view);
 		for (const size of ['wide', 'tall']) {

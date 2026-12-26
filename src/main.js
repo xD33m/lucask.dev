@@ -2,55 +2,126 @@ const root = document.documentElement;
 const stage = document.getElementById('stage');
 const poster = document.getElementById('poster');
 const sections = [...document.querySelectorAll('[data-view]')];
-const rail = [...document.querySelectorAll('.rail a')];
 const query = new URLSearchParams(location.search);
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-const smooth = (v) => {
-	const t = clamp(v, 0, 1);
-	return t * t * (3 - 2 * t);
-};
+const byView = (view) => sections.find((s) => s.dataset.view === view);
+const homeTitle = document.title;
 
-/** Translates the scroll position into two sections and the way between them. */
-function shot() {
-	const vh = innerHeight;
-	const last = sections.length - 1;
-	const tops = sections.map((s) => s.getBoundingClientRect());
-	let i = tops.findLastIndex((r) => r.top <= 0);
-	i = clamp(i, 0, last);
-	const { top, height } = tops[i];
-	const from = sections[i].dataset.view;
-	if (i === last) return { from, to: from, t: 1 };
-	// The camera rests at both ends of a section and travels while the next text scrolls in.
-	const leave = (vh - top - height) / vh;
-	const t = smooth((leave - 0.1) / 0.8);
-	return { from, to: sections[i + 1].dataset.view, t: still ? Math.round(t) : t };
+/** The section that the address names. Everything else is the whole board. */
+const fromAddress = () => sections.find((s) => `#${s.id}` === location.hash)?.dataset.view ?? 'home';
+
+let at = null; // the open section
+let scene = null; // stays empty without WebGL
+
+/**
+ * Opens a section: its text, its still picture and its place on the board.
+ * `stay` leaves the camera where it is, `cut` skips the flight.
+ */
+function show(view, { stay, cut } = {}) {
+	const before = at;
+	at = view;
+	for (const s of sections) s.classList.toggle('on', s.dataset.view === view);
+	root.dataset.at = view;
+	const section = byView(view);
+	document.title = view === 'home' ? homeTitle : `${section.querySelector('h2').textContent} | Lucas Keller`;
+	stage.querySelector('source').srcset = `/posters/${view}-tall.webp`;
+	poster.src = `/posters/${view}-wide.webp`;
+	scene?.go(view, { stay, cut });
+	section.querySelector('.text').scrollTop = 0;
+	// The keyboard and screen readers follow: into the text, and back to the label it was opened from.
+	if (before) (section.querySelector('h2') ?? section.querySelector(`[data-pin="${before}"]`))?.focus({ preventScroll: true });
 }
 
-function mark({ from, to, t }) {
-	const view = t < 0.5 ? from : to;
-	for (const [i, a] of rail.entries()) a.classList.toggle('on', sections[i].dataset.view === view);
-	root.classList.toggle('at-more', view === 'more');
-	root.classList.toggle('at-contact', view === 'contact');
-	root.classList.toggle('show-map', to === 'contact' && t > 0.97);
-	return view;
+/** Set while a section closes because the visitor zoomed out of it: the camera stays theirs. */
+let stay = false;
+
+/** When the last drag ended. */
+let dropped = -1000;
+
+/**
+ * Every section has an address. Going from one section to the next replaces the entry in the history,
+ * so the browser's Back button always leads to the whole board first.
+ */
+function open(view) {
+	if (view === at) return scene?.go(view);
+	if (view === 'home' && history.state?.fromBoard) return history.back();
+	const url = view === 'home' ? location.pathname + location.search : `#${byView(view).id}`;
+	if (at === 'home') history.pushState({ fromBoard: true }, '', url);
+	else history.replaceState(history.state, '', url);
+	show(view, { stay });
+	stay = false;
+}
+
+/** The next or the previous section. The whole board is not part of the round. */
+function step(by) {
+	const round = sections.slice(1).map((s) => s.dataset.view);
+	const i = round.indexOf(at);
+	open(round[i < 0 ? (by > 0 ? 0 : round.length - 1) : (i + by + round.length) % round.length]);
+}
+
+function navigation() {
+	history.scrollRestoration = 'manual';
+	root.classList.add('app');
+	show(fromAddress());
+	addEventListener('popstate', () => {
+		const view = fromAddress();
+		if (view !== at) show(view, { stay });
+		stay = false;
+	});
+	addEventListener('click', (e) => {
+		const link = e.target.closest?.('a[href^="#"]');
+		if (!link || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		const { hash } = link;
+		open(sections.find((s) => `#${s.id}` === hash)?.dataset.view ?? 'home');
+		if (link.matches('.skip')) document.querySelector('[data-pin]').focus();
+	});
+	for (const b of document.querySelectorAll('[data-step]')) b.addEventListener('click', () => step(Number(b.dataset.step)));
+	addEventListener('keydown', (e) => {
+		if (e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.key === 'Escape') open('home');
+		else if (e.key === 'ArrowLeft') step(-1);
+		else if (e.key === 'ArrowRight') step(1);
+		else if (e.key === '+') zoom(0.69);
+		else if (e.key === '-') zoom(1.45);
+		else if (e.key === '0') scene?.go(at);
+	});
+
+	// A swipe across the text leads to the next section. Up and down still scrolls it.
+	let swipe = null;
+	addEventListener('pointerdown', (e) => {
+		swipe = e.pointerType === 'touch' && e.isPrimary && at !== 'home' && e.target.closest?.('.text') ? e : null;
+	});
+	addEventListener('pointercancel', () => (swipe = null));
+	addEventListener('pointerup', (e) => {
+		if (swipe?.pointerId !== e.pointerId) return;
+		const [dx, dy] = [e.clientX - swipe.clientX, e.clientY - swipe.clientY];
+		swipe = null;
+		if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+		dropped = performance.now();
+		step(dx < 0 ? 1 : -1);
+	});
+	// a swipe or a drag that ends on a link is no click on it
+	addEventListener('click', (e) => {
+		if (performance.now() - dropped > 80) return;
+		e.preventDefault();
+		e.stopPropagation();
+	}, true);
+}
+
+/** Zooms at a place on the screen. Far enough out, the open section closes and the board is free again. */
+function zoom(factor, x, y) {
+	if (!scene?.zoom(factor, x, y)) return;
+	stay = true;
+	open('home');
 }
 
 /** Without WebGL every section shows a still picture of its station. */
 function useStills() {
+	scene = null;
 	root.classList.add('no-3d');
-	const source = stage.querySelector('source');
-	let shown = 'intro';
-	const update = () => {
-		const view = mark(shot());
-		if (view === shown) return;
-		shown = view;
-		source.srcset = `/posters/${view}-tall.webp`;
-		poster.src = `/posters/${view}-wide.webp`;
-	};
-	addEventListener('scroll', update, { passive: true });
-	update();
 }
 
 function hasWebGL() {
@@ -65,50 +136,54 @@ const names = (id) => [...document.querySelectorAll(`#${id} li`)].map((li) => li
 
 async function start() {
 	const { createScene } = await import('./scene/index.js');
-	const scene = await createScene({ host: stage, tools: names('tools'), stacks: names('stacks'), still });
-	const { stations } = scene;
+	const made = await createScene({ host: stage, tools: names('tools'), stacks: names('stacks'), still });
+	const { stations } = made;
+	scene = made;
+	scene.go(at, { cut: true });
 
 	const clock = document.getElementById('time');
 	const pins = [...document.querySelectorAll('[data-pin]')];
 	let shown = -1;
-	const current = { ...shot() };
 
 	let time3d = 0;
 	let awake = 0; // seconds of movement left after a click, for visitors who prefer less motion
 
 	const paint = (dt) => {
-		const next = shot();
-		Object.assign(current, next);
-		mark(next);
-		root.classList.toggle('hot', scene.hot);
 		const motion = still && awake <= 0 ? 0 : dt;
 		awake -= dt;
 		time3d += motion;
-		scene.frame(current, time3d, dt, motion);
+		made.frame(time3d, dt, motion);
+		root.classList.toggle('hot', made.hot);
+		root.classList.toggle('far', made.far);
+		root.classList.toggle('moved', made.moved);
+
 		if (stations.watchtime.seconds !== shown) {
 			shown = stations.watchtime.seconds;
 			clock.textContent = `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, '0')}`;
 		}
-		if (root.classList.contains('show-map')) {
-			for (const pin of pins) {
-				const [x, y] = scene.project(pin.dataset.pin);
-				const half = pin.offsetWidth / 2;
-				pin.style.transform = `translate(${Math.round(clamp(x - half, 6, innerWidth - half * 2 - 6))}px, ${Math.round(y - 58)}px)`;
-			}
+		if (at !== 'home') return;
+		for (const pin of pins) {
+			const [x, y] = made.project(pin.dataset.pin);
+			const half = pin.offsetWidth / 2;
+			// labels stay in the window while their model does
+			const gone = x < 0 || x > innerWidth || y < 0 || y > innerHeight;
+			pin.classList.toggle('gone', gone);
+			pin.classList.toggle('on', made.over === pin.dataset.pin);
+			pin.style.transform = `translate(${Math.round(clamp(x - half, 6, innerWidth - half * 2 - 6))}px, ${Math.round(Math.max(y - 58, 4))}px)`;
 		}
 	};
 
 	if (query.has('capture')) {
 		// scripts/posters.mjs draws single frames through this. It also serves to time frames by hand.
 		root.classList.add('ready');
-		window.scene = scene;
+		window.scene = made;
 		window.draw = (view, { type = 'image/webp', centered = false } = {}) => {
 			const seconds = 4;
-			const s = { from: view, to: view, t: view === 'contact' ? 1 : 0, centered, snap: true };
+			made.go(view, { cut: true, centered });
 			stations.watchtime.seconds = 37;
 			for (let i = 0; i < seconds * 20; i++) for (const st of Object.values(stations)) st.update(i / 20, 0.05);
-			scene.frame(s, seconds, 0.5);
-			return scene.canvas.toDataURL(type, 0.8);
+			made.frame(seconds, 0.5, 0.5, { fresh: true });
+			return made.canvas.toDataURL(type, 0.8);
 		};
 		return;
 	}
@@ -118,16 +193,17 @@ async function start() {
 	const giveUp = () => {
 		cancelAnimationFrame(id);
 		document.removeEventListener('visibilitychange', run);
-		scene.canvas.remove();
+		made.canvas.remove();
 		useStills();
 	};
 	const loop = (now) => {
 		id = requestAnimationFrame(loop);
-		const ms = now - before;
+		// the time of a frame can lie before the moment the loop was started
+		const ms = Math.max(now - before, 0);
 		before = now;
 		stations.watchtime.tick(ms / 1000);
 		paint(Math.min(ms / 1000, 0.2));
-		if (!scene.watchSpeed(ms) && !query.has('force3d')) giveUp();
+		if (!made.watchSpeed(ms) && !query.has('force3d')) giveUp();
 	};
 	const run = () => {
 		cancelAnimationFrame(id);
@@ -139,8 +215,8 @@ async function start() {
 	run();
 	requestAnimationFrame(() => root.classList.add('ready'));
 
-	addEventListener('resize', scene.resize);
-	scene.canvas.addEventListener('webglcontextlost', giveUp);
+	addEventListener('resize', made.resize);
+	made.canvas.addEventListener('webglcontextlost', giveUp);
 
 	const buttons = Object.fromEntries([...document.querySelectorAll('[data-try]')].map((b) => [b.dataset.try, b]));
 	const act = (name) => {
@@ -148,6 +224,10 @@ async function start() {
 		awake = 8;
 		if (label) buttons[name].textContent = label;
 	};
+	for (const pin of pins) {
+		pin.addEventListener('pointerenter', () => made.mark(pin.dataset.pin));
+		pin.addEventListener('pointerleave', () => made.mark(null));
+	}
 	for (const [name, button] of Object.entries(buttons)) button.addEventListener('click', () => act(name));
 
 	/** Connects a list in the text with its counterparts in the scene, in both directions. */
@@ -175,53 +255,116 @@ async function start() {
 		return (i) => !reading && choose(i);
 	};
 	stations.homelab.onHover = link('stacks', (i) => stations.homelab.pick(i));
-	scene.tool.onHover = link('tools', (i) => (scene.tool.chosen = i));
+	made.tool.onHover = link('tools', (i) => (made.tool.chosen = i));
 
-	// Everything that is not text belongs to the scene: point, click, and drag to look around.
-	// On a phone the text covers much of the scene, so only its links and lists count there.
-	const isText = (e) => e.target.closest?.(e.pointerType === 'touch' ? 'a, button, li' : 'a, button, li, p, h2');
-	let drag = null;
+	hands(made, (x, y) => {
+		awake = Math.max(awake, 3);
+		const { open: view, act: name, empty } = made.press(x, y);
+		if (view) open(view);
+		else if (name) act(name);
+		return empty;
+	});
+}
+
+/**
+ * Mouse and fingers on the board: one turns it, two fingers or the right button move it, wheel and pinch zoom.
+ * `click` answers a click and returns true if it hit nothing but the bare board.
+ */
+function hands(made, click) {
+	const isLabel = (e) => Boolean(e.target.closest?.('[data-pin]'));
+	const isText = (e) => !isLabel(e) && Boolean(e.target.closest?.('a, button, .text'));
+	const down = new Map(); // the pointers that hold the board
+	let far = false; // moved too far for a click
+	let start = null;
+	let last = { time: 0, x: 0, y: 0 };
+
+	/** Middle and spread of all fingers. */
+	const grip = () => {
+		const all = [...down.values()];
+		const x = all.reduce((sum, p) => sum + p.x, 0) / all.length;
+		const y = all.reduce((sum, p) => sum + p.y, 0) / all.length;
+		return { x, y, spread: Math.hypot(all[0].x - x, all[0].y - y) };
+	};
+
 	addEventListener('pointerdown', (e) => {
-		if (isText(e) || e.button) return;
-		drag = { id: e.pointerId, x: e.clientX, y: e.clientY, far: false };
-		if (e.pointerType !== 'mouse') scene.point(e.clientX, e.clientY);
+		if (isText(e) || (e.pointerType === 'mouse' && e.button > 2)) return;
+		down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+		far = down.size > 1;
+		start = { x: e.clientX, y: e.clientY, move: e.button > 0 || e.shiftKey, label: isLabel(e) };
+		if (e.pointerType !== 'mouse') made.point(e.clientX, e.clientY);
 	});
 	addEventListener('mousedown', (e) => !isText(e) && e.preventDefault());
+	addEventListener('contextmenu', (e) => !isText(e) && e.preventDefault());
+
 	addEventListener(
 		'pointermove',
 		(e) => {
 			const mouse = e.pointerType === 'mouse';
-			if (mouse) scene.setPointer((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
-			if (drag?.id === e.pointerId) {
-				const [dx, dy] = [e.clientX - drag.x, e.clientY - drag.y];
-				if (drag.far || Math.hypot(dx, dy) > 6) {
-					drag = { ...drag, x: e.clientX, y: e.clientY, far: true };
-					scene.turn(dx, mouse ? dy : 0);
-					root.classList.add('dragging');
-				}
+			if (mouse) made.setPointer((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2);
+			const held = down.get(e.pointerId);
+			if (!held) {
+				if (isText(e) || isLabel(e)) made.point();
+				else if (mouse) made.point(e.clientX, e.clientY);
+				return;
 			}
-			if (isText(e)) scene.point();
-			else if (mouse || drag) scene.point(e.clientX, e.clientY);
+			if (!far && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+			if (!far) {
+				far = true;
+				Object.assign(held, start);
+			}
+			made.hold(true);
+			root.classList.add('dragging');
+			const before = grip();
+			held.x = e.clientX;
+			held.y = e.clientY;
+			const after = grip();
+			const [dx, dy] = [after.x - before.x, after.y - before.y];
+			if (down.size > 1) {
+				made.pan(dx, dy);
+				if (before.spread > 8 && after.spread > 8) zoom(before.spread / after.spread, after.x, after.y);
+			} else if (start.move) made.pan(dx, dy);
+			else made.turn(dx, dy);
+			made.point(e.clientX, e.clientY);
 		},
 		{ passive: true },
 	);
+
 	const release = (e) => {
-		if (drag?.id !== e.pointerId) return;
-		if (e.type === 'pointerup' && !drag.far) {
-			awake = Math.max(awake, 3);
-			const name = scene.press(e.clientX, e.clientY);
-			if (name) act(name);
-		}
-		drag = null;
-		scene.turn();
+		if (!down.delete(e.pointerId)) return;
+		if (down.size) return;
+		made.hold(false);
 		root.classList.remove('dragging');
-		if (e.pointerType !== 'mouse') setTimeout(() => !drag && scene.point(), 500);
+		if (far) dropped = performance.now();
+		if (e.type === 'pointerup' && !far && !start.move && !start.label) {
+			const bare = click(e.clientX, e.clientY);
+			const twice = e.timeStamp - last.time < 350 && Math.hypot(e.clientX - last.x, e.clientY - last.y) < 24;
+			if (bare && twice) zoom(0.55, e.clientX, e.clientY);
+			last = { time: twice ? 0 : e.timeStamp, x: e.clientX, y: e.clientY };
+		}
+		if (e.pointerType !== 'mouse') setTimeout(() => !down.size && made.point(), 500);
 	};
 	addEventListener('pointerup', release);
 	addEventListener('pointercancel', release);
-	document.addEventListener('pointerleave', () => scene.point());
+	document.addEventListener('pointerleave', () => made.point());
+
+	addEventListener(
+		'wheel',
+		(e) => {
+			const text = e.target.closest?.('.text');
+			if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight + 1) return;
+			e.preventDefault();
+			const lines = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 400 : 1;
+			const amount = clamp(e.deltaY * lines, -160, 160);
+			zoom(Math.exp(amount * (e.ctrlKey ? 0.01 : 0.0018)), e.clientX, e.clientY);
+		},
+		{ passive: false },
+	);
+	for (const b of document.querySelectorAll('[data-zoom]')) {
+		b.addEventListener('click', () => (Number(b.dataset.zoom) ? zoom(Number(b.dataset.zoom)) : made.go(at)));
+	}
 }
 
+navigation();
 if (hasWebGL()) {
 	start().catch((error) => {
 		console.error(error);

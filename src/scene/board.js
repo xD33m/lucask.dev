@@ -481,7 +481,7 @@ export function createBoard(tools, detail) {
 			chipset.update(dt);
 			tool.update(dt);
 			CHANNELS.forEach((name, i) => {
-				const target = Math.max(all, name === focus ? 1 : 0.15);
+				const target = name === focus ? 1 + all : Math.max(all, 0.15);
 				powers[i] += (target - powers[i]) * clamp(dt * 3);
 				uniforms.uPower.value[i] = powers[i];
 			});

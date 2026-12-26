@@ -12,13 +12,16 @@ npm test         # checks the build
 | File | What it does |
 |---|---|
 | `index.html` | all texts and links, readable without JavaScript |
-| `src/main.js` | scroll position, pointer and buttons, and the choice between 3D and still pictures |
+| `src/main.js` | addresses of the sections, keys, mouse and fingers, and the choice between 3D and still pictures |
 | `src/scene/index.js` | light, camera views per section, touch, preloading, quality steps |
+| `src/scene/camera.js` | the camera: flights, turning, moving and zooming |
 | `src/scene/board.js` | the board: processor, traces, sockets, header pins, small parts |
 | `src/scene/stations.js` | one model per project |
 | `src/scene/parts.js`, `kit.js`, `traces.js` | electronic parts, materials and shapes, glowing traces |
 | `Dockerfile`, `deploy/nginx.conf`, `compose.yaml` | hosting |
 | `privacy.html`, `tos.html`, `delete-account.html` | legal pages of Watchtime Tracker, linked from the stores: keep their addresses |
+
+The page opens on the whole board. Drag turns it, the wheel or a pinch zooms, the right button or two fingers move it. A click on a project flies in, Esc or Back returns, and the arrow keys or a swipe lead to the next one. Every section has its own address, such as `/#job-search`.
 
 The names of the homelab containers and of the header pins come from the lists in `index.html`.
 
