@@ -500,21 +500,21 @@ function imax() {
 		c.textAlign = 'left';
 		c.fillStyle = COLOR.signal;
 		c.font = font(74, 850);
-		c.fillText('New showtimes', 90, 98);
+		c.fillText('New showtimes', 170, 98);
 		SHOWTIMES[batch].slice(0, rows).forEach(([day, ...times], i) => {
 			const y = 232 + i * 138;
 			c.textAlign = 'left';
 			c.fillStyle = PAPER;
 			c.font = font(92, 800);
-			c.fillText(day, 90, y + 4);
+			c.fillText(day, 170, y + 4);
 			c.textAlign = 'center';
 			times.forEach((time, n) => {
 				c.fillStyle = '#ffb73a';
 				c.beginPath();
-				c.roundRect(430 + n * 416, y - 56, 390, 112, 18);
+				c.roundRect(470 + n * 392, y - 56, 368, 112, 18);
 				c.fill();
 				c.fillStyle = '#1d1502';
-				c.fillText(time, 625 + n * 416, y + 5);
+				c.fillText(time, 654 + n * 392, y + 5);
 			});
 		});
 		programme.needsUpdate = true;
