@@ -222,7 +222,7 @@ export async function createScene({ host, tools, stacks, still }) {
 
 	/**
 	 * `motion` is the time step of the models. It is 0 while they stand still for visitors who prefer less motion.
-	 * `fresh` draws a single frame that does not build on the one before. `warm` names a station to draw wherever it is.
+	 * `fresh` draws a single frame that does not build on the one before. `warm` names the only part to draw, wherever it is.
 	 */
 	function frame(time, dt, motion = dt, { fresh, warm } = {}) {
 		rig.update(dt);
@@ -253,11 +253,12 @@ export async function createScene({ host, tools, stacks, still }) {
 		}
 
 		board.update(time, dt, marked ?? over ?? view, view === 'contact' ? 0.8 : open * 0.7);
+		board.group.visible = !warm || warm === 'board';
 		for (const [name, station] of Object.entries(stations)) {
 			// a little larger than the station, so that shadows from outside the picture stay
 			sphere.center.copy(station.group.position).setY(8);
 			sphere.radius = 42;
-			station.group.visible = warm === name || frustum.intersectsSphere(sphere);
+			station.group.visible = warm ? warm === name : frustum.intersectsSphere(sphere);
 			if (station.group.visible) station.update(time, name === 'watchtime' ? dt : motion);
 		}
 		feel(dt);
@@ -361,8 +362,16 @@ export async function createScene({ host, tools, stacks, still }) {
 		await rest();
 	}
 	renderer.setRenderTarget(null);
-	for (const name of Object.keys(stations)) {
-		frame(0, 0, 0, { fresh: true, warm: name });
+	// one part after the other, then one effect after the other
+	const effects = composer.passes.slice(1).filter((pass) => pass.enabled);
+	for (const pass of effects) pass.enabled = false;
+	for (const warm of ['board', ...Object.keys(stations)]) {
+		frame(0, 0, 0, { fresh: true, warm });
+		await rest();
+	}
+	for (const pass of effects) {
+		pass.enabled = true;
+		frame(0, 0, 0, { fresh: true });
 		await rest();
 	}
 	for (const o of culled) o.frustumCulled = true;
@@ -377,14 +386,19 @@ export async function createScene({ host, tools, stacks, still }) {
 		const pixel = new Uint8Array(4);
 		const times = [];
 		const first = performance.now();
+		let task = first;
 		let typical = Infinity;
 		rig.fly(pose('contact'), true);
-		while (typical > limit && performance.now() - first < 700) {
+		while (typical > limit && performance.now() - first < 900) {
 			const start = performance.now();
 			frame(0, 0, 0, { fresh: true });
 			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
 			times.push(performance.now() - start);
-			await rest();
+			// Several frames without a break keep the card busy, which it needs to show its real speed.
+			if (performance.now() - task > 35) {
+				await rest();
+				task = performance.now();
+			}
 			if (times.length >= 7) typical = times.slice(-7).sort((x, y) => x - y)[3];
 			// one very slow frame is the card preparing itself, two in a row are a slow card
 			if (Math.min(times.at(-1), times.at(-2) ?? 0) > 100) break;
