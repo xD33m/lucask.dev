@@ -195,6 +195,8 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 	}
 
 	function resize() {
+		// Phones report a new window whenever the address bar slides away. The scene is as large as before.
+		if (width === host.clientWidth && height === host.clientHeight) return;
 		width = host.clientWidth;
 		height = host.clientHeight;
 		camera.aspect = width / height;
@@ -446,6 +448,14 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 				rig.fly(pose(name, centered), cut || still);
 				arrived = Boolean(cut);
 			}
+		},
+		/** Puts the camera on the way from one section to another, `t` from 0 to 1. The visitor's finger moves it there. */
+		track(from, to, t) {
+			const near = t < 0.5 ? from : to;
+			if (near !== view) over = marked = null;
+			if (!still) rig.track(pose(from), pose(to), t);
+			else if (near !== view || rig.moved) rig.fly(pose(near), true);
+			view = near;
 		},
 		/** Draws the still picture of a section for a kind of window, see SHAPES. */
 		picture(name, shape) {

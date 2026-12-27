@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { placeAt, stopsOf } from '../src/scroll.js';
 import { SHAPES, VIEWS, stillStyles } from '../src/views.js';
 
 const read = (path) => readFileSync(new URL(`../build/${path}`, import.meta.url), 'utf8');
@@ -53,4 +54,16 @@ test('the page places the still pictures before any script runs', () => {
 		assert.ok(home.includes(`/posters/home-${shape}.webp`), shape);
 		if (shape !== 'wide') assert.ok(home.includes(`(max-aspect-ratio: ${most})" srcset="/posters/home-${shape}.webp`), shape);
 	}
+});
+
+test('on phones every section has a place to rest, and the way between two leads from one to the other', () => {
+	const boxes = [{ top: 0, height: 700 }, { top: 700, height: 400 }, { top: 1100, height: 900 }, { top: 2000, height: 400 }];
+	const stops = stopsOf(boxes, 700);
+	assert.deepEqual(stops, [{ from: 0, to: 0 }, { from: 400, to: 400 }, { from: 1100, to: 1300 }, { from: 1700, to: 1700 }]);
+	stops.forEach(({ from, to }, i) => {
+		for (const y of [from, to]) assert.deepEqual(placeAt(y, stops), { a: i, b: i, t: 0 });
+	});
+	assert.deepEqual(placeAt(200, stops), { a: 0, b: 1, t: 0.5 });
+	assert.deepEqual(placeAt(-80, stops), { a: 0, b: 0, t: 0 });
+	assert.deepEqual(placeAt(9000, stops), { a: 3, b: 3, t: 0 });
 });

@@ -1,4 +1,4 @@
-import { clamp } from './kit.js';
+import { clamp, mix, smooth } from './kit.js';
 
 /** Follows a value like a damped spring: it starts and stops softly, also when the goal changes on the way. */
 function follow(now, goal, speed, key, time, dt) {
@@ -13,6 +13,7 @@ function follow(now, goal, speed, key, time, dt) {
 
 const FLIGHT = 0.3; // about 0.9 seconds until the camera rests
 const HAND = 0.055; // close behind the pointer
+const TRACK = 0.1; // follows the scrolling page, and evens out its steps
 const PLACE = ['x', 'y', 'z', 'yaw', 'pitch', 'zoom'];
 const FRAMING = ['right', 'lift'];
 const NEAREST = Math.log(34);
@@ -27,6 +28,7 @@ export class Rig {
 	home = {};
 	hop = 0;
 	flying = false;
+	#tracking = false;
 	/** True once a visitor has changed the view. */
 	moved = false;
 	#speed = Object.fromEntries([...PLACE, ...FRAMING].map((k) => [k, 0]));
@@ -37,10 +39,26 @@ export class Rig {
 		this.goal = { ...place, yaw: place.yaw + turns * Math.PI * 2 };
 		this.moved = false;
 		this.flying = !cut;
+		this.#tracking = false;
 		if (!cut) return;
 		this.now = { ...this.goal };
 		for (const k in this.#speed) this.#speed[k] = 0;
 		this.hop = 0;
+	}
+
+	/** A place on the way from `a` to `b`, `t` from 0 to 1. Between far places the way leads a little higher. */
+	track(a, b, t) {
+		const s = mix(t, smooth(0, 1, t), 0.6);
+		const turns = Math.round((a.yaw - b.yaw) / (Math.PI * 2));
+		const goal = {};
+		for (const k of [...PLACE, ...FRAMING]) goal[k] = mix(a[k], k === 'yaw' ? b.yaw + turns * Math.PI * 2 : b[k], s);
+		const reach = Math.exp(goal.zoom);
+		const rise = Math.hypot(b.x - a.x, b.z - a.z) * 0.4 * clamp(1.6 - (2 * reach) / Math.exp(this.home.zoom));
+		goal.zoom = Math.log(reach + rise * Math.sin(Math.PI * s));
+		goal.yaw += Math.round((this.now.yaw - goal.yaw) / (Math.PI * 2)) * Math.PI * 2;
+		this.goal = goal;
+		this.moved = this.flying = false;
+		this.#tracking = true;
 	}
 
 	/** Changes only how much room the text gets, and leaves the camera to the visitor. */
@@ -50,7 +68,7 @@ export class Rig {
 
 	#take() {
 		if (this.flying) for (const k of PLACE) this.goal[k] = this.now[k];
-		this.flying = false;
+		this.flying = this.#tracking = false;
 		this.moved = true;
 	}
 
@@ -91,8 +109,8 @@ export class Rig {
 
 	update(dt) {
 		const { now, goal, home } = this;
-		for (const k of PLACE) follow(now, goal, this.#speed, k, this.flying ? FLIGHT : HAND, dt);
-		for (const k of FRAMING) follow(now, goal, this.#speed, k, FLIGHT, dt);
+		for (const k of PLACE) follow(now, goal, this.#speed, k, this.flying ? FLIGHT : this.#tracking ? TRACK : HAND, dt);
+		for (const k of FRAMING) follow(now, goal, this.#speed, k, this.#tracking ? TRACK : FLIGHT, dt);
 		// a flight between two far places rises a little on the way
 		const way = Math.hypot(goal.x - now.x, goal.z - now.z);
 		const rise = this.flying ? way * 0.5 * clamp(1.6 - 2 * Math.exp(now.zoom - home.zoom)) : 0;

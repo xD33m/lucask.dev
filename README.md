@@ -13,6 +13,7 @@ npm test         # checks the build
 |---|---|
 | `index.html` | all texts and links, readable without JavaScript |
 | `src/main.js` | addresses of the sections, keys, mouse and fingers, and the choice between 3D and still pictures |
+| `src/scroll.js` | upright phones: where the scrolling page rests, and how far it is between two sections |
 | `src/scene/index.js` | light, camera views per section, touch, preloading, quality steps |
 | `src/scene/camera.js` | the camera: flights, turning, moving and zooming |
 | `src/scene/board.js` | the board: processor, traces, sockets, header pins, small parts |
@@ -22,6 +23,8 @@ npm test         # checks the build
 | `privacy.html`, `tos.html`, `delete-account.html`, `impressum.html` | legal pages of Watchtime Tracker, linked from the stores: keep their addresses |
 
 The page opens on the whole board. Drag turns it, the wheel or a pinch zooms, the right button or two fingers move it. A click on a project flies in, Esc or Back returns, and the arrow keys or a swipe lead to the next one. Every section has its own address, such as `/#job-search`.
+
+On upright phones the page scrolls through the sections instead, and the camera follows the finger. Swiping sideways turns the board, a tap on a project flies in. The buttons stand in one row below the text, those for turning and zooming behind **3D**.
 
 Everything also works without dragging and without a mouse: Tab reaches every label, also those outside the window, Shift and an arrow key turn the board, and the buttons turn, zoom and stop all movement. With "reduce motion" set, the models stand still until the visitor starts them. Browsers without a graphics card get still pictures, and so do Lighthouse and PageSpeed Insights: their score is that of the page around the 3D scene.
 
