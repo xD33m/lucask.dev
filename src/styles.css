@@ -272,12 +272,6 @@ main .text > *,
 	color: var(--silk-soft);
 }
 
-.live output {
-	font-weight: 800;
-	font-variant-numeric: tabular-nums;
-	color: var(--gold);
-}
-
 .links {
 	display: flex;
 	flex-wrap: wrap;
@@ -327,8 +321,7 @@ main .text > *,
 	box-shadow: inset 0 0 0 3px #1d1502;
 }
 
-.no-3d [data-try],
-.no-3d .live {
+.no-3d [data-try] {
 	display: none;
 }
 
