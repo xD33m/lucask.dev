@@ -1,14 +1,14 @@
 /**
  * Renders the still pictures: the first frame of the page, the version for visitors without WebGL and the link preview.
  * Run `npm run build` first, then `npm run posters`, then build again.
- * `npm run posters -- imax chat` renders only these sections.
+ * `npm run posters -- imax finance` renders only these sections.
  */
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { preview } from 'vite';
 
 const only = process.argv.slice(2);
-const VIEWS = ['home', 'watchtime', 'jobs', 'homelab', 'imax', 'westwing', 'chat', 'stack', 'more', 'contact'].filter((v) => !only.length || only.includes(v));
+const VIEWS = ['home', 'watchtime', 'jobs', 'homelab', 'imax', 'smarthome', 'finance', 'stack', 'more', 'contact'].filter((v) => !only.length || only.includes(v));
 const SIZES = { wide: { width: 1600, height: 1000 }, tall: { width: 800, height: 1500 } };
 
 const server = await preview({ preview: { port: 4180 } });

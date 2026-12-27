@@ -18,8 +18,8 @@ const RESERVED = [
 	[0, 76, -18, 7], // job search
 	[26, 81, 18, 64], // homelab
 	[-24, 22, 23, 64], // imax
-	[-76, -29, 25, 62], // westwing
-	[-105, -60, -18, 19], // chat
+	[-76, -29, 25, 62], // smart home
+	[-105.5, -60.5, -20, 20], // finance
 	[80, 111, -62, 60], // sockets
 	[55, 81, 64, 73], // name of the board
 	...HOLES.map(([x, z]) => [x - 6, x + 6, z - 6, z + 6]),
@@ -32,12 +32,12 @@ const BUSES = [
 	{ to: 'jobs', lanes: 8, path: [[-12, -6], [4, -6]] },
 	{ to: 'homelab', lanes: 9, path: [[-12, 6], [6, 6], [20, 20], [20, 34], [30, 44]] },
 	{ to: 'imax', lanes: 7, path: [[-19, 12], [-19, 16], [-8, 27]] },
-	{ to: 'westwing', lanes: 7, path: [[-37, 12], [-37, 17], [-48, 28]] },
-	{ to: 'chat', lanes: 7, path: [[-44, -2], [-64, -2]] },
+	{ to: 'smarthome', lanes: 7, path: [[-37, 12], [-37, 17], [-48, 28]] },
+	{ to: 'finance', lanes: 7, path: [[-44, -2], [-64, -2]] },
 	{ to: 'stack', lanes: 9, path: [[-34, -20], [-34, -61]] },
 	{ to: 'homelab', lanes: 5, path: [[74, 42], [86, 42]] },
 ];
-export const CHANNELS = ['watchtime', 'jobs', 'homelab', 'imax', 'westwing', 'chat', 'stack'];
+export const CHANNELS = ['watchtime', 'jobs', 'homelab', 'imax', 'smarthome', 'finance', 'stack'];
 
 /** The processor. Its metal lid carries the name, etched like a part marking. */
 function processor() {
