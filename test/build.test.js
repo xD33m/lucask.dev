@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { SHAPES, VIEWS, stillStyles } from '../src/views.js';
 
 const read = (path) => readFileSync(new URL(`../build/${path}`, import.meta.url), 'utf8');
 const home = read('index.html');
@@ -22,14 +23,13 @@ test('every link inside a page has a target', () => {
 });
 
 test('every section has a camera view and still pictures', () => {
-	const scene = readFileSync(new URL('../src/scene/index.js', import.meta.url), 'utf8');
 	const views = [...home.matchAll(/data-view="([^"]+)"/g)].map((m) => m[1]);
 	assert.equal(views.length, 10);
 	for (const [, view] of home.matchAll(/data-pin="([^"]+)"/g)) assert.ok(views.includes(view), view);
 	assert.equal([...home.matchAll(/data-pin=/g)].length, 6);
 	for (const view of views) {
-		assert.match(scene, new RegExp(`\\t${view}: \\{`), view);
-		for (const size of ['wide', 'tall']) {
+		assert.ok(VIEWS[view], view);
+		for (const size of Object.keys(SHAPES)) {
 			assert.ok(existsSync(new URL(`../build/posters/${view}-${size}.webp`, import.meta.url)), `${view}-${size}`);
 		}
 	}
@@ -44,4 +44,13 @@ test('the font that is loaded early is the one the styles use', () => {
 
 test('buttons without text have a name', () => {
 	for (const [button] of home.matchAll(/<button[^>]*><\/button>/g)) assert.match(button, /aria-label="[^"]+"/, button);
+});
+
+test('the page places the still pictures before any script runs', () => {
+	assert.ok(home.includes(stillStyles()));
+	assert.doesNotMatch(stillStyles(), /NaN|undefined|Infinity/);
+	for (const [shape, { most }] of Object.entries(SHAPES)) {
+		assert.ok(home.includes(`/posters/home-${shape}.webp`), shape);
+		if (shape !== 'wide') assert.ok(home.includes(`(max-aspect-ratio: ${most})" srcset="/posters/home-${shape}.webp`), shape);
+	}
 });
