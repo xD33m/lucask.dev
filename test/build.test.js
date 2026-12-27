@@ -36,6 +36,18 @@ test('every section has a camera view and still pictures', () => {
 	}
 });
 
+test('the main button of a project leads to the project, and playing with the model comes second', () => {
+	const projects = [...home.matchAll(/data-pin="([^"]+)"/g)].map((m) => m[1]);
+	for (const view of projects) {
+		const section = home.match(new RegExp(`data-view="${view}"[\\s\\S]*?</section>`))[0];
+		const [, first] = section.match(/<p class="links">\s*(<[^>]+>)/);
+		assert.doesNotMatch(section, /<button[^>]*class="button"/, view);
+		if (section.includes('Private code')) assert.doesNotMatch(section, /<a /, view);
+		else assert.match(first, /^<a class="button" href="https:/, view);
+		assert.match(section, new RegExp(`class="demo" data-try="${view}"`));
+	}
+});
+
 test('the font that is loaded early is the one the styles use', () => {
 	const [, font] = home.match(/rel="preload" href="\/(assets\/[^"]+\.woff2)"/);
 	assert.ok(existsSync(new URL(`../build/${font}`, import.meta.url)));

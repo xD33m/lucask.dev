@@ -467,7 +467,14 @@ function homelab(names) {
 	return station;
 }
 
-/** A small cinema. The film leader runs until new showtimes light up the seats. */
+/** The showtimes that the cinema publishes, one batch after the other. */
+const SHOWTIMES = [
+	[['Thu', '16:45', '20:15'], ['Fri', '14:30', '19:00'], ['Sat', '13:15', '20:30']],
+	[['Sun', '11:00', '17:30'], ['Mon', '16:45', '20:15'], ['Tue', '15:00', '19:45']],
+	[['Wed', '14:30', '19:00'], ['Thu', '17:15', '21:00'], ['Fri', '16:00', '20:30']],
+];
+
+/** A small cinema. A film runs until new showtimes are published: they appear on the screen, and the free seats light up. */
 function imax() {
 	const group = new THREE.Group();
 	footprint(group, 'imax-seats', 44, 39);
@@ -478,7 +485,41 @@ function imax() {
 	const carpet = finish(new THREE.MeshStandardMaterial({ color: '#27171a', roughness: 0.95 }), { gloss: 0.1, relief: 0.12, scale: 5 });
 	hall.add(mesh(slab(41, 1.4, 32.6, 0.8, 0.2), dark));
 
-	const uniforms = { uTime: { value: 0 }, uFlash: { value: 0 } };
+	const poster = canvas(1332, 600, () => {});
+	const programme = texture(poster, false);
+	const uniforms = { uTime: { value: 0 }, uLeader: { value: 0 }, uList: { value: 0 }, uProgramme: { value: programme } };
+	let drawn = '';
+	/** Writes the first `rows` days of a batch on the screen. */
+	const announce = (batch, rows) => {
+		if (drawn === `${batch} ${rows}`) return;
+		drawn = `${batch} ${rows}`;
+		const c = poster;
+		c.fillStyle = '#0a1526';
+		c.fillRect(0, 0, 1332, 600);
+		c.textBaseline = 'middle';
+		c.textAlign = 'left';
+		c.fillStyle = COLOR.signal;
+		c.font = font(74, 850);
+		c.fillText('New showtimes', 170, 98);
+		SHOWTIMES[batch].slice(0, rows).forEach(([day, ...times], i) => {
+			const y = 232 + i * 138;
+			c.textAlign = 'left';
+			c.fillStyle = PAPER;
+			c.font = font(92, 800);
+			c.fillText(day, 170, y + 4);
+			c.textAlign = 'center';
+			times.forEach((time, n) => {
+				c.fillStyle = '#ffb73a';
+				c.beginPath();
+				c.roundRect(470 + n * 392, y - 56, 368, 112, 18);
+				c.fill();
+				c.fillStyle = '#1d1502';
+				c.fillText(time, 654 + n * 392, y + 5);
+			});
+		});
+		programme.needsUpdate = true;
+	};
+	announce(0, 0);
 	const radius = 34;
 	const arc = 1.02;
 	const film = new THREE.Mesh(
@@ -505,7 +546,8 @@ function imax() {
 			float e = length(vec2(q.x * .52 + q.y * .1, (q.y + q.x * .22) * 2.7));
 			show = mix(show, vec3(1., .84, .60), smoothstep(.08, .0, abs(e - .93)) * .85 * (1. - planet * step(0., q.y + q.x * .22)));
 			show += vec3(1.) * step(.9972, fract(sin(dot(floor(uv * vec2(240., 108.)), vec2(39.3468, 11.135))) * 43758.5453)) * (1. - planet) * smoothstep(.3, .6, uv.y);
-			c = mix(c, show, uFlash);`,
+			c = mix(show, c, uLeader);
+			c = mix(c, texture2D(uProgramme, vec2(1. - uv.x, uv.y)).rgb, uList);`,
 			uniforms, 1.5, { side: THREE.BackSide },
 		),
 	);
@@ -559,6 +601,7 @@ function imax() {
 	const frames = instances(frame, material('#1c2122', 0.4, 0.5), count);
 	const cloth1 = new THREE.Color('#8e2016');
 	const free = new THREE.Color('#ffb73a');
+	const mine = new THREE.Color('#2fd9b4');
 	const c = new THREE.Color();
 	const spots = [];
 	for (let row = 0; row < ROWS; row++) {
@@ -601,7 +644,20 @@ function imax() {
 	);
 	hall.add(beam);
 
-	// a seat under the pointer lights up, a click books it
+	let batch = -1; // the published showtimes, none at first
+	let since = 99;
+	let open = []; // the seats that are still free
+	const publish = () => {
+		if (since < 1) return;
+		batch = (batch + 1) % SHOWTIMES.length;
+		since = 0;
+		booked.clear();
+		const r = random(batch + 11);
+		// the middle of the rows at the back, where the best seats are, is always free
+		open = spots.map((_, i) => r() < 0.45 || (Math.floor(i / COLUMNS) > 2 && Math.abs((i % COLUMNS) - 6) < 3));
+	};
+
+	// a seat under the pointer rises, a click books it if it is free
 	let finger = -1;
 	const booked = new Set();
 	const lifts = Array(count).fill(0);
@@ -618,35 +674,36 @@ function imax() {
 		hover: (p) => (finger = p ? nearest(p) : -1),
 		press(p) {
 			const i = nearest(p);
-			if (!booked.delete(i)) booked.add(i);
+			if (batch < 0) return 'trigger';
+			if (open[i] && !booked.delete(i)) booked.add(i);
 		},
 	});
 	rows.rotation.x = -0.17;
 	const picture = zone(32, 16, 4, 0, 10, -14.5, { hover: () => {}, press: () => 'trigger' });
 	group.add(rows, picture);
 
-	let since = 2;
 	return {
 		group,
 		zones: [rows, picture],
-		trigger() {
-			since = 0;
-		},
+		trigger: publish,
 		update(time, dt) {
 			since += dt;
-			if (since > 13) since = 0;
-			const lit = smooth(0, 0.35, since) * (1 - smooth(8.5, 9.5, since));
+			const out = batch >= 0;
+			// the film leader counts in, then one day after the other appears
+			const leader = out ? smooth(0, 0.2, since) * (1 - smooth(0.9, 1.15, since)) : 0;
+			if (out && since > 0.5) announce(batch, clamp(Math.floor((since - 1.1) / 0.35) + 1, 0, 3));
 			uniforms.uTime.value = time;
-			uniforms.uFlash.value = lit;
-			beam.material.uniforms.uPower.value = 0.16 + lit * 0.1 + Math.sin(time * 40) * 0.008;
+			uniforms.uLeader.value = leader;
+			uniforms.uList.value = out ? smooth(0.9, 1.15, since) : 0;
+			beam.material.uniforms.uPower.value = 0.26 - leader * 0.1 + Math.sin(time * 40) * 0.008;
 			spots.forEach(([x, y, z], i) => {
-				const delay = 0.25 + Math.hypot(x, z + 12) * 0.045;
-				const on = smooth(delay, delay + 0.3, since) * (1 - smooth(8.5 + delay * 0.4, 9.2 + delay * 0.4, since));
+				const delay = 1.3 + Math.hypot(x, z + 12) * 0.045;
+				const on = open[i] ? smooth(delay, delay + 0.3, since) : 0;
 				lifts[i] = ease(lifts[i], i === finger ? 1 : 0, 16, dt);
-				const hop = Math.sin(clamp((since - delay) / 0.45) * Math.PI) * 1.1 + lifts[i] * 0.9;
+				const hop = (open[i] ? Math.sin(clamp((since - delay) / 0.45) * Math.PI) * 1.1 : 0) + lifts[i] * 0.9;
 				place(seats, i, x, y + hop, z, { ry: -x * 0.012 });
 				place(frames, i, x, y + hop, z, { ry: -x * 0.012 });
-				seats.setColorAt(i, c.lerpColors(cloth1, free, booked.has(i) ? 1 : Math.max(on, lifts[i])));
+				seats.setColorAt(i, booked.has(i) ? mine : c.lerpColors(cloth1, free, on));
 			});
 			seats.instanceMatrix.needsUpdate = frames.instanceMatrix.needsUpdate = true;
 			seats.instanceColor.needsUpdate = true;
