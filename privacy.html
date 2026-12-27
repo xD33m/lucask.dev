@@ -28,9 +28,10 @@
 			<p>This policy covers Watchtime Tracker, the browser extension and the app for Android phones and Android TV, and the websites lucask.dev and watchtime.lucask.dev.</p>
 			<h2>In short</h2>
 			<ul>
-			<li>Watchtime Tracker counts how long you watch, and shows it only to you.</li>
+			<li>Watchtime Tracker counts how long you watch, and shows it only to you, unless you choose to compare yourself with others.</li>
 			<li>Without an account, your watch time stays on your device. The phone app only looks up channel names to show their pictures.</li>
 			<li>With an account, it is stored in Google Firebase, so you see it on all your devices.</li>
+			<li>If you take part in the comparison with other users, a summary of your watch time is stored on our own server in Germany. It is off until you agree.</li>
 			<li>There are no ads, and we do not sell your data.</li>
 			<li>You can delete everything at any time.</li>
 			</ul>
@@ -70,10 +71,28 @@
 			<p>If you sign in (with Google or an e-mail address), the app stores your e-mail address and your watch time per day and per channel in Google Firebase, in the same account as the Watchtime Tracker browser extension, so you can see all your watch time in one place. With it, the app stores a random id of the installation and whether it is a phone or a TV. If you sign in with Google, Firebase can also receive the name and the profile picture of your Google account. Titles of what you watched are not uploaded. The data is transferred encrypted.</p>
 			<h3 id="problem-reports">Problem reports (optional, off by default)</h3>
 			<p>The app asks you once whether to report tracking problems. If you say yes, or turn on &quot;Report tracking problems&quot; in the app&#x27;s settings, the app sends once a day counts of tracking errors to Google Analytics: the app version, the Android version, the tracked app and its version, the kind of error and how often it happened. It never sends what you watched, your account, or any identifier of your phone; every report uses a new random id. You can turn the reports off at any time in the app&#x27;s settings. &quot;Send diagnostics&quot; shares the tracking-error log only with whoever you choose in your phone&#x27;s share menu.</p>
+			<h3>Comparison with other users</h3>
+			<p>See <a href="#comparison">Comparison with other users</a>.</p>
 			<h3>Testers</h3>
 			<p>If you join the test group on Google Groups, we see the e-mail address of your Google account there. We use it only for this test and delete the group when the test is over. You can leave the group at any time.</p>
 			<h3>Deleting your data</h3>
-			<p>In the app: Settings, &quot;Delete account and data&quot;. This deletes your account and its watch time on all devices, including the browser extension. Without an account, uninstalling the app deletes all its data. See also <a href="/delete-account">lucask.dev/delete-account</a>.</p>
+			<p>In the app: Settings, &quot;Delete account and data&quot;. This deletes your account and its watch time on all devices, including the browser extension. Your entry in the <a href="#comparison">comparison with other users</a> is deleted too, if you take part. Without an account, uninstalling the app deletes all its data. See also <a href="/delete-account">lucask.dev/delete-account</a>.</p>
+			</section>
+			<section id="comparison">
+			<h2>Comparison with other users (optional, off by default)</h2>
+			<p>In the Android app, on phones and on Android TV, you can compare your watch time with other people. This needs an account and an app version after 1.0.1. Nothing is sent before you agree in the app and confirm that you are at least 16 years old.</p>
+			<h3>What is sent and stored</h3>
+			<p>If you take part, the app sends a summary to our own server in Germany, about once a day: your totals, habits and badges for the last week, the last month and all time, and up to 500 of the channels you watched most that month, with their watch time. The summary covers everything that is synced with your account, including the watch time from your browsers. Titles of what you watched are not part of it. To check that the summary comes from your account, the app also sends proof of your sign-in, which contains your account id and e-mail address and, if you signed in with Google, your name and the address of your profile picture. The server checks it and does not store it.</p>
+			<p>Your entry is stored under a code calculated from your account id, with your pseudonym if you chose one, the date of your consent and your last summary. Your synced data in Google Firebase also notes that your account takes part, so that all your devices can keep the entry up to date.</p>
+			<h3>What others can see</h3>
+			<ul>
+			<li><strong>With a pseudonym:</strong> everyone, also on watchtime.lucask.dev, can see your pseudonym with your viewer type, level, stars, badges and places, and your values on the leaderboards.</li>
+			<li><strong>Anonymous:</strong> the leaderboards show your values rounded and without a name. You have no profile.</li>
+			<li><strong>For everyone together:</strong> averages and distributions, and a list of popular channels. A channel is listed only if at least 10 people watched it that month. Your channels are never shown together with you.</li>
+			</ul>
+			<p>If someone reports a pseudonym, we look at it and can hide it. We store the report under a code calculated from the account of the person who reported it.</p>
+			<h3>Stopping</h3>
+			<p>You can stop at any time in the app, under &quot;Compare with others&quot;. Your entry is then deleted at once, and from our backup copies after 3 days. If you delete your account in the app, your entry is deleted with it. If your devices send no summary for 60 days, the entry is deleted too. That is also what happens if our server cannot be reached while you delete your account, or if you delete it in a version of the browser extension or the app that does not have the comparison. To have the entry deleted sooner, stop in the app first or write to us.</p>
 			</section>
 			<section id="google-analytics">
 			<h2>Google Analytics</h2>
@@ -83,14 +102,15 @@
 			<p><strong>Android app:</strong> See <a href="#problem-reports">Problem reports</a>.</p>
 			</section>
 			<h2>The websites</h2>
-			<p>The pages of lucask.dev and watchtime.lucask.dev set no cookies, use no analytics and load nothing from other companies. Like every web server, our server and Cloudflare, which delivers the pages, see your IP address. The pages link to other websites, which have their own privacy policies.</p>
+			<p>The pages of lucask.dev and watchtime.lucask.dev set no cookies, use no analytics and load nothing from other companies. Like every web server, our server and Cloudflare, which delivers the pages and the data of the <a href="#comparison">comparison</a>, see your IP address. The pages link to other websites, which have their own privacy policies.</p>
 			<h2>Who receives data</h2>
 			<p>Google stores and processes data for us with Firebase (accounts and synced watch time) and Google Analytics (the reports described above). Google can also process data outside the European Union, for example in the USA. More about this: <a href="https://policies.google.com/privacy">Google&#x27;s privacy policy</a> and <a href="https://firebase.google.com/support/privacy">Privacy and Security in Firebase</a>.</p>
+			<p>The summaries for the <a href="#comparison">comparison with other users</a> are stored on our own server in Germany. They pass through Cloudflare, which protects and connects the server. Cloudflare can also process data outside the European Union. More about this: <a href="https://www.cloudflare.com/privacypolicy/">Cloudflare&#x27;s privacy policy</a>.</p>
 			<p>Nobody else receives your data from us, except where this policy says so or the law requires it. If you write us an e-mail, we use your address only to answer you.</p>
 			<h2>How long data is kept</h2>
-			<p>Data on your device stays there until you delete it or remove the extension or the app. Data of an account is kept until you delete the account. The random id of a guest can stay in Firebase after you remove the extension. Entries of supporters are kept until you ask us to remove them. No storage is completely secure, but we protect the data in Firebase so that no other user can read it. As the operator, we could technically see it.</p>
+			<p>Data on your device stays there until you delete it or remove the extension or the app. Data of an account is kept until you delete the account. An entry in the comparison is kept until you stop taking part, or for 60 days after the last summary. The random id of a guest can stay in Firebase after you remove the extension. Entries of supporters are kept until you ask us to remove them. No storage is completely secure, but we protect the data in Firebase so that no other user can read it. As the operator, we could technically see it.</p>
 			<h2>Your rights</h2>
-			<p>We process the data of your account because the account cannot work without it (Art. 6(1)(b) GDPR), reports about problems only with your consent (Art. 6(1)(a) GDPR), and the rest because we have a legitimate interest in a working and secure service (Art. 6(1)(f) GDPR).</p>
+			<p>We process the data of your account because the account cannot work without it (Art. 6(1)(b) GDPR), reports about problems and the comparison with other users only with your consent (Art. 6(1)(a) GDPR), and the rest because we have a legitimate interest in a working and secure service (Art. 6(1)(f) GDPR).</p>
 			<p>You have the right to:</p>
 			<ul>
 			<li>get a copy of your data, also in a machine-readable format,</li>
