@@ -367,25 +367,27 @@ export async function createScene({ host, tools, stacks, still }) {
 		const pixel = new Uint8Array(4);
 		const times = [];
 		rig.fly(pose('contact'), true);
-		for (let i = 0; i < 6; i++) {
+		// Graphics cards rest at a low speed. The first frames wake them up and do not count.
+		const first = performance.now();
+		while (performance.now() - first < 160 || times.length < 4) {
 			const start = performance.now();
 			frame(0, 0, 0, { fresh: true });
 			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
 			times.push(performance.now() - start);
-			if (times[i] > 200) break;
+			if (times.at(-1) > 100) break;
 		}
 		rig.fly(pose(view), true);
-		return Math.min(...times);
+		return times.slice(-9).sort((x, y) => x - y)[Math.min(times.length, 9) >> 1];
 	}
 	if (level === 1) {
 		const before = measure();
 		// The best step costs about twice as much. Only try it where that leaves time to spare.
-		if (before < 5) {
+		if (before < 8) {
 			level = 0;
 			applyQuality();
 			frame(0, 0, 0, { fresh: true });
 			await rest();
-			if (measure() > 8) {
+			if (measure() > 11) {
 				level = 1;
 				applyQuality();
 				frame(0, 0, 0, { fresh: true });
@@ -421,6 +423,10 @@ export async function createScene({ host, tools, stacks, still }) {
 			pointer.y = y;
 		},
 		tool: board.tool,
+		/** The present step of QUALITY, 0 is the best. */
+		get level() {
+			return level;
+		},
 		/** Follows the pointer. Without a position it lets go. */
 		point(x, y) {
 			finger.on = x !== undefined;
