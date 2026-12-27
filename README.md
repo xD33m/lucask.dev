@@ -19,7 +19,7 @@ npm test         # checks the build
 | `src/scene/stations.js` | one model per project |
 | `src/scene/parts.js`, `kit.js`, `traces.js` | electronic parts, materials and shapes, glowing traces |
 | `Dockerfile`, `deploy/nginx.conf`, `compose.yaml` | hosting |
-| `privacy.html`, `tos.html`, `delete-account.html` | legal pages of Watchtime Tracker, linked from the stores: keep their addresses |
+| `privacy.html`, `tos.html`, `delete-account.html`, `impressum.html` | legal pages of Watchtime Tracker, linked from the stores: keep their addresses |
 
 The page opens on the whole board. Drag turns it, the wheel or a pinch zooms, the right button or two fingers move it. A click on a project flies in, Esc or Back returns, and the arrow keys or a swipe lead to the next one. Every section has its own address, such as `/#job-search`.
 
