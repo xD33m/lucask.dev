@@ -361,42 +361,41 @@ export async function createScene({ host, tools, stacks, still }) {
 	frame(0, 0, 0, { fresh: true, warm: true });
 	for (const o of culled) o.frustumCulled = true;
 
-	/** Milliseconds for one finished picture of a demanding view. Reading a pixel waits for the graphics card. */
-	function measure() {
+	/**
+	 * True if a demanding view takes less than `limit` milliseconds. Reading a pixel waits for the graphics card.
+	 * Cards rest at a low speed and need up to half a second to wake up, so a slow one gets some time.
+	 */
+	const measured = [];
+	function keepsUp(limit) {
 		const gl = renderer.getContext();
 		const pixel = new Uint8Array(4);
 		const times = [];
-		rig.fly(pose('contact'), true);
-		// Graphics cards rest at a low speed. The first frames wake them up and do not count.
 		const first = performance.now();
-		while (performance.now() - first < 160 || times.length < 4) {
+		let typical = Infinity;
+		rig.fly(pose('contact'), true);
+		while (typical > limit && performance.now() - first < 700) {
 			const start = performance.now();
 			frame(0, 0, 0, { fresh: true });
 			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
 			times.push(performance.now() - start);
-			// one slow frame is the card preparing itself, two in a row are a slow card
+			if (times.length >= 7) typical = times.slice(-7).sort((x, y) => x - y)[3];
+			// one very slow frame is the card preparing itself, two in a row are a slow card
 			if (Math.min(times.at(-1), times.at(-2) ?? 0) > 100) break;
 		}
+		measured.push(typical);
 		rig.fly(pose(view), true);
-		return times.slice(-9).sort((x, y) => x - y)[Math.min(times.length, 9) >> 1];
+		return typical <= limit;
 	}
-	const measured = [];
-	if (level === 1) {
-		const before = measure();
-		measured.push(before);
-		// The best step costs about twice as much. Only try it where that leaves time to spare.
-		if (before < 8) {
-			level = 0;
+	// The best step costs about twice as much. Only try it where that leaves time to spare.
+	if (level === 1 && keepsUp(7)) {
+		await rest();
+		level = 0;
+		applyQuality();
+		if (!keepsUp(11)) {
+			level = 1;
 			applyQuality();
-			frame(0, 0, 0, { fresh: true });
-			await rest();
-			measured.push(measure());
-			if (measured[1] > 11) {
-				level = 1;
-				applyQuality();
-				frame(0, 0, 0, { fresh: true });
-			}
 		}
+		frame(0, 0, 0, { fresh: true });
 	}
 
 	/** The latest frame times. The quality only drops when most of them are slow, not after a single hiccup. */
