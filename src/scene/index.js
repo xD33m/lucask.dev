@@ -5,7 +5,7 @@ import {
 } from 'postprocessing';
 import { CHIP, createBoard } from './board.js';
 import { Rig } from './camera.js';
-import { COLOR, TOUCH, clamp, ease, mix, rest, smooth } from './kit.js';
+import { COLOR, TOUCH, clamp, ease, mix, rest, setFine, smooth } from './kit.js';
 import { createStations } from './stations.js';
 import { LENS, SHAPES, crop, fit } from '../views.js';
 
@@ -33,6 +33,18 @@ const QUALITY = [
 	{ ratio: 1.25, shadow: 2048, samples: 0, occlusion: 'Low', blur: false },
 	{ ratio: 1, shadow: 2048, samples: 0, occlusion: null, blur: false },
 	{ ratio: 0.8, shadow: 1024, samples: 0, occlusion: null, blur: false },
+];
+
+/**
+ * The same for phones. Their graphics chips smooth edges almost for free, but every shape costs them, and shadows draw
+ * all shapes again. So the picture stays smooth on every step, and the shadows are renewed less often (`every` frames).
+ */
+const PHONE = [
+	{ ratio: 2.25, shadow: 2048, samples: 4, occlusion: 'Low', blur: false, every: 3 },
+	{ ratio: 2.25, shadow: 2048, samples: 4, occlusion: null, blur: false, every: 4 },
+	{ ratio: 1.75, shadow: 2048, samples: 4, occlusion: null, blur: false, every: 4 },
+	{ ratio: 1.4, shadow: 1024, samples: 4, occlusion: null, blur: false, every: 6 },
+	{ ratio: 1.1, shadow: 1024, samples: 4, occlusion: null, blur: false, every: 6 },
 ];
 
 // Three takes 5 samples per shadow. 16 over a wider disk give the soft edge of a large lamp.
@@ -141,6 +153,9 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 	floor.receiveShadow = true;
 	scene.add(rim, floor);
 
+	const phone = Math.min(innerWidth, innerHeight) <= 640 && matchMedia('(pointer: coarse)').matches;
+	const steps = phone ? PHONE : QUALITY;
+	setFine(!phone);
 	const small = matchMedia('(max-width: 800px)').matches || renderer.capabilities.maxTextureSize < 8192;
 	await rest();
 	progress(0.05);
@@ -172,16 +187,26 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 	let held = false; // the visitor is dragging
 	let arrived = false; // the camera has just cut to a section, whose lights are already on
 	let cutout = null; // the part of the picture to draw, for the still pictures
+	let canSharpen = true;
+	let times = [];
+	let sum = 0;
+	let latest = 0;
+	const forget = () => {
+		times = [];
+		sum = 0;
+	};
 	const frustum = new THREE.Frustum();
 	const sphere = new THREE.Sphere();
 	const matrix = new THREE.Matrix4();
 	let count = 0;
 	let [width, height] = [1, 1];
-	let level = matchMedia('(max-width: 800px)').matches ? 2 : 1;
+	let level = phone ? 0 : matchMedia('(max-width: 800px)').matches ? 2 : 1;
+	let sharp = false; // a phone on a lower step shows full sharpness while the camera rests
+	let resting = 0; // seconds since the camera last moved
 
 	function applyQuality() {
-		const { ratio, over = 1, pixels = MAX_PIXELS, shadow, samples, occlusion: ao, blur } = QUALITY[level];
-		renderer.setPixelRatio(Math.min(devicePixelRatio * over, ratio, Math.sqrt(pixels / (width * height))));
+		const { ratio, over = 1, pixels = MAX_PIXELS, shadow, samples, occlusion: ao, blur } = steps[level];
+		renderer.setPixelRatio(Math.min(devicePixelRatio * over, sharp ? steps[0].ratio : ratio, Math.sqrt(pixels / (width * height))));
 		composer.setSize(width, height, false);
 		if (composer.multisampling !== samples) composer.multisampling = samples;
 		occlusion.enabled = Boolean(ao);
@@ -224,6 +249,13 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 	 */
 	function frame(time, dt, motion = dt, { fresh, warm } = {}) {
 		rig.update(dt);
+		resting = rig.moving || held ? 0 : resting + dt;
+		const clear = phone && canSharpen && resting > 0.3 && steps[level].ratio < steps[0].ratio;
+		if (clear !== sharp) {
+			sharp = clear;
+			applyQuality();
+			forget();
+		}
 		pointer.sx = ease(pointer.sx, pointer.x, 5, dt);
 		pointer.sy = ease(pointer.sy, pointer.y, 5, dt);
 		const reach = rig.distance;
@@ -263,7 +295,7 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 		}
 		feel(dt);
 		// The lamp stands still, so shadows that are one frame old look the same and save a third of the work.
-		renderer.shadowMap.needsUpdate = fresh || count++ % 2 === 0;
+		renderer.shadowMap.needsUpdate = fresh || count++ % (steps[level].every ?? 2) === 0;
 		floor.material.color.copy(scene.background).multiplyScalar(mix(0.75, 0.95, open));
 		scene.environmentIntensity = mix(0.85, 0.6, open);
 		vignette.darkness = cutout ? 0 : mix(0.55, 0.15, open);
@@ -420,7 +452,7 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 		return typical <= limit;
 	}
 	// The best step costs about twice as much. Only try it where that leaves time to spare.
-	if (level === 1 && (await keepsUp(7))) {
+	if (!phone && level === 1 && (await keepsUp(7))) {
 		await rest();
 		level = 0;
 		applyQuality();
@@ -431,9 +463,9 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 		frame(0, 0, 0, { fresh: true });
 	}
 
-	/** The latest frame times. The quality only drops when most of them are slow, not after a single hiccup. */
-	let times = [];
-	let sum = 0;
+	/** `times` has the latest frame times. The quality only drops when most of them are slow, not after a single hiccup. */
+	let slow = null; // the step on which the picture first ran slowly, and its frame time
+	let patience = 0;
 	return {
 		canvas: renderer.domElement,
 		stations,
@@ -493,7 +525,7 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 		},
 		/** The present step of QUALITY, 0 is the best, and the frame times that decided on it. */
 		get quality() {
-			return { level, measured };
+			return { level, measured, sharp, ms: latest, ratio: renderer.getPixelRatio() };
 		},
 		/** Follows the pointer. Without a position it lets go. */
 		point(x, y) {
@@ -558,19 +590,39 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 		watchSpeed(ms) {
 			// Browsers slow down windows in the background, which says nothing about the device.
 			if (!document.hasFocus()) {
-				times = [];
-				sum = 0;
+				forget();
 				return true;
 			}
 			times.push(ms);
 			sum += ms;
 			if (times.length < 60 && (sum < 3000 || times.length < 4)) return true;
 			const typical = times.sort((x, y) => x - y)[times.length >> 1];
-			times = [];
-			sum = 0;
-			if (typical < 22) return true;
-			if (level === QUALITY.length - 1) return typical < 70;
-			level = typical > 200 ? QUALITY.length - 1 : Math.min(level + (typical > 60 ? 2 : 1), QUALITY.length - 1);
+			latest = typical;
+			forget();
+			if (sharp) {
+				// only the models move now, so a slower picture will do, but not a slide show
+				if (typical > 60) canSharpen = false;
+				return true;
+			}
+			if (typical < 22) {
+				slow = null;
+				return true;
+			}
+			if (patience > 0) {
+				patience--;
+				return typical < 70 || level < steps.length - 1;
+			}
+			// Two steps down and no faster: something else is slow, so the visitor gets the better picture back.
+			if (slow && level - slow.level >= 2 && typical > slow.ms * 0.88 && typical < 70) {
+				level = slow.level;
+				slow = null;
+				patience = 12;
+				applyQuality();
+				return true;
+			}
+			if (level === steps.length - 1) return typical < 70;
+			slow ??= { level, ms: typical };
+			level = typical > 200 ? steps.length - 1 : Math.min(level + (typical > 60 ? 2 : 1), steps.length - 1);
 			applyQuality();
 			return true;
 		},

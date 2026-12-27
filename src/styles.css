@@ -357,6 +357,17 @@ h2:focus {
 	white-space: nowrap;
 }
 
+.stats {
+	position: fixed;
+	z-index: 5;
+	top: 0;
+	left: 0;
+	padding: 0.2rem 0.5rem;
+	font-size: 0.75rem;
+	color: var(--silk);
+	background: #000;
+}
+
 main {
 	position: relative;
 	z-index: 2;

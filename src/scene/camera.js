@@ -118,6 +118,11 @@ export class Rig {
 		if (this.flying && way < 0.05 && Math.abs(goal.zoom - now.zoom) < 0.001) this.flying = false;
 	}
 
+	/** True until the picture stands still. */
+	get moving() {
+		return this.hop > 0.02 || [...PLACE, ...FRAMING].some((k) => Math.abs(this.goal[k] - this.now[k]) > (k.length === 1 ? 0.02 : 0.0004));
+	}
+
 	get distance() {
 		return Math.exp(this.now.zoom) + this.hop;
 	}
