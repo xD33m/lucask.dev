@@ -415,9 +415,9 @@ function homelab(names) {
 		top.position.set(-0.9, H + 0.01, 0);
 		front.receiveShadow = top.receiveShadow = true;
 		box.add(front, top);
-		const touch = zone(W, H, D, 0, H / 2, 0, { hover: (p) => station.onHover(p ? i : -1), press: () => station.restart(i) });
-		box.add(touch);
-		group.add(box);
+		// The zone stays where the container rests. If it rose too, it would leave the pointer, and the container would fall back and rise again.
+		const touch = zone(W, H, D, x, y + H / 2, z, { hover: (p) => station.onHover(p ? i : -1), press: () => station.restart(i) });
+		group.add(box, touch);
 		return { box, y, lift: 0, name, lampMat, touch, since: 9 };
 	});
 
