@@ -141,9 +141,7 @@ async function start() {
 	scene = made;
 	scene.go(at, { cut: true });
 
-	const clock = document.getElementById('time');
 	const pins = [...document.querySelectorAll('[data-pin]')];
-	let shown = -1;
 
 	let time3d = 0;
 	let awake = 0; // seconds of movement left after a click, for visitors who prefer less motion
@@ -157,10 +155,6 @@ async function start() {
 		root.classList.toggle('far', made.far);
 		root.classList.toggle('moved', made.moved);
 
-		if (stations.watchtime.seconds !== shown) {
-			shown = stations.watchtime.seconds;
-			clock.textContent = `${Math.floor(shown / 60)}:${String(shown % 60).padStart(2, '0')}`;
-		}
 		if (at !== 'home') return;
 		for (const pin of pins) {
 			const [x, y] = made.project(pin.dataset.pin);

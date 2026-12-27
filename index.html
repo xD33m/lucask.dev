@@ -6,12 +6,13 @@
 		<title>Lucas Keller, full-stack engineer</title>
 		<meta
 			name="description"
-			content="Lucas Keller is a full-stack engineer from Stuttgart. Software designed, shipped and run end to end: products with 10,000 users, AI pipelines with hard cost control, and the cloud platform underneath."
+			content="Lucas Keller is a full-stack engineer from Stuttgart. Software designed, shipped and run end to end: products with 10,000 users, AI pipelines and the cloud platform underneath."
 		/>
 		<meta name="theme-color" content="#bfeed8" />
 		<link rel="canonical" href="https://lucask.dev/" />
-		<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-		<link rel="icon" href="/favicon.ico" sizes="any" />
+		<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml" />
+		<link rel="icon" href="/favicon.ico?v=2" sizes="32x32" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 		<meta property="og:type" content="website" />
 		<meta property="og:url" content="https://lucask.dev/" />
 		<meta property="og:title" content="Lucas Keller, full-stack engineer" />
@@ -62,12 +63,11 @@
 				<div class="text">
 					<h1>Lucas Keller<span class="unseen">, full-stack engineer</span></h1>
 					<p class="lead">
-						I design, ship and run software end to end: products with 10,000 users, AI pipelines with hard cost control, and the
-						cloud platform underneath.
+						I build and run software end to end: products with 10,000 users, AI pipelines and the cloud platform underneath.
 					</p>
 					<p class="hint">
-						<span class="mouse">Drag to turn the board, scroll to zoom, click a project to fly in.</span>
-						<span class="touch">Drag to turn the board, pinch to zoom, tap a project to fly in.</span>
+						<span class="mouse">Drag to turn, scroll to zoom, click a project.</span>
+						<span class="touch">Drag to turn, pinch to zoom, tap a project.</span>
 					</p>
 				</div>
 			</section>
@@ -76,11 +76,7 @@
 				<div class="text">
 					<h2 tabindex="-1">Watchtime Tracker</h2>
 					<p>
-						The analytics product for YouTube and Twitch viewers. 10,000 people rely on it to see where their time goes, and I have
-						owned it end to end since 2020: product, tracking engine, cloud sync and automated store releases.
-					</p>
-					<p class="live">
-						You have been on this page for <output id="time">0:00</output>. Every second lifts one pin.
+						Shows 10,000 people where their YouTube and Twitch time goes. I have built and run all of it since 2020.
 					</p>
 					<p class="tech">TypeScript, Preact, Manifest V3, Firebase, published by GitHub Actions</p>
 					<p class="links">
@@ -95,12 +91,10 @@
 				<div class="text">
 					<h2 tabindex="-1">job-search</h2>
 					<p>
-						An AI platform that reads the German job market every day. It pulls postings from many sources, merges duplicates, has
-						a language model extract the facts and ranks what is left, so only the best matches come through.
+						An AI platform that reads the German job market every day and lets only the best matches through.
 					</p>
 					<p>
-						Engineered for production: every AI call reserves its cost in a ledger before it runs, more than 10,700 automated test
-						cases guard each release, and a bad release rolls itself back.
+						Every AI call reserves its cost before it runs, more than 10,700 automated tests guard each release, and a bad release rolls itself back.
 					</p>
 					<p class="tech">Python, FastAPI, SQLite, DeepSeek and Mistral, self-hosted runners</p>
 					<p class="links">
@@ -114,8 +108,7 @@
 				<div class="text">
 					<h2 tabindex="-1">Private cloud platform</h2>
 					<p>
-						My own production cloud, defined entirely as code. About thirty containers run behind a zero-open-ports edge, with
-						passkey single sign-on, intrusion prevention, full observability and nightly backups. This page is served from it.
+						My own production cloud, defined entirely as code: about thirty containers, zero open ports, passkey single sign-on and nightly backups. It serves this page.
 					</p>
 					<ul class="stacks" id="stacks" aria-label="The 17 Compose stacks in the public repository">
 						<li>traefik</li>
@@ -147,17 +140,15 @@
 				<div class="text">
 					<h2 tabindex="-1">finance</h2>
 					<p>
-						A finance platform that does the bookkeeping by itself. It collects bookings from several banks, sorts them with rules,
-						learned payees and a language model, matches receipts and shows where the money goes, in one app for phone and desktop.
+						Does the bookkeeping by itself: collects bookings from several banks, sorts them with rules and AI, and matches the receipts.
 					</p>
 					<p>
-						Private by design: it runs on my own cloud, account numbers never reach the model, AI spending has a hard monthly cap,
-						and more than 2,700 automated tests guard it.
+						Account numbers never reach the model, AI spending has a hard monthly cap, and more than 2,700 automated tests guard it.
 					</p>
 					<p class="tech">Python, FastAPI, PostgreSQL, React, Firefly III, DeepSeek</p>
 					<p class="links">
 						<button type="button" class="button" data-try="finance">Send in bookings</button>
-						<span class="note">Private code, shown with demo data</span>
+						<span class="note">Private code, demo data</span>
 					</p>
 				</div>
 			</section>
@@ -166,17 +157,15 @@
 				<div class="text">
 					<h2 tabindex="-1">Smart Home Planner</h2>
 					<p>
-						Design a smart home before buying a single device. Sensors and switches are dragged onto the floor plan, automations
-						are checked live against the hardware, wiring is drawn in 3D, and the shopping list writes itself.
+						Plan a smart home before buying a single device: place sensors on the floor plan, check automations live and get the shopping list.
 					</p>
 					<p>
-						AI does the market research: the planner briefs it, validates the answer and previews every change on the plan, as one
-						step that can be undone.
+						AI researches the products and previews every change on the plan.
 					</p>
 					<p class="tech">React, TypeScript, Three.js, Zustand, Zod, Node.js</p>
 					<p class="links">
 						<button type="button" class="button" data-try="smarthome">Turn on every light</button>
-						<span class="note">Private code, shown with an invented flat</span>
+						<span class="note">Private code, invented flat</span>
 					</p>
 				</div>
 			</section>
@@ -185,8 +174,7 @@
 				<div class="text">
 					<h2 tabindex="-1">imax-seats</h2>
 					<p>
-						Real-time release intelligence for IMAX. It looks past the cinema's film page into the ticketing system behind it, spots
-						new screenings days before the film page shows them, and alerts me while the best seats are still free.
+						Spots new IMAX screenings in the ticketing system days before the film page shows them, and alerts me while the best seats are free.
 					</p>
 					<p class="tech">Python, pytest, Docker, Discord and ntfy</p>
 					<p class="links">
@@ -200,8 +188,7 @@
 				<div class="text">
 					<h2 tabindex="-1">From browser to edge</h2>
 					<p>
-						I work across the whole stack: interfaces, services, AI pipelines, and the infrastructure and automation that keep them
-						running. These are the tools on my header pins.
+						Interfaces, services, AI pipelines and the infrastructure that runs them.
 					</p>
 					<ul class="tools" id="tools">
 						<li>TypeScript</li>
@@ -230,39 +217,39 @@
 					<ul class="parts">
 						<li>
 							<a href="https://github.com/xD33m/westwing-notif">westwing-notif</a>
-							<span>Price alerts from one static Go binary in a 7 MB image</span>
+							<span>Price alerts from a 7 MB Go image</span>
 						</li>
 						<li>
 							<a href="https://github.com/xD33m/floating_twitch_chat">Floating Twitch Chat</a>
-							<span>Live chat over the fullscreen stream, with emotes from four providers</span>
+							<span>Live chat on top of the fullscreen stream</span>
 						</li>
 						<li>
 							<a href="https://github.com/xD33m/gh-release-notifier">gh-release-notifier</a>
-							<span>Dashboard that sends new GitHub releases to Telegram and Discord</span>
+							<span>New GitHub releases, sent to Telegram and Discord</span>
 						</li>
 						<li>
 							<a href="https://github.com/xD33m/tizentube-rebrander">Android TV Rebrander</a>
-							<span>One script that patches, signs and installs open-source TV clients</span>
+							<span>Patches, signs and installs TV apps in one go</span>
 						</li>
 						<li>
 							<a href="https://github.com/xD33m/watchtime-tracker-patches">Watchtime Tracker patches</a>
-							<span>Lets the tracker count YouTube Shorts on Android</span>
+							<span>Counts YouTube Shorts on Android</span>
 						</li>
 						<li>
 							<a href="https://github.com/xD33m/dofus-helper">Dofus Helper</a>
-							<span>Game overlay that reads treasure hunt clues with OCR, built by two</span>
+							<span>Game overlay that reads clues with OCR, built by two</span>
 						</li>
 						<li>
 							<a href="https://github.com/xD33m/MOCCA-Hackathon">DaVinci Dialogue</a>
-							<span>Speech and sketches become images, built by three at a two-day hackathon in 2024</span>
+							<span>Speech and sketches become images, hackathon team of three</span>
 						</li>
 						<li>
 							<a href="https://btree.lucask.dev">B-Tree Visualizer</a>
-							<span>Every step of inserting and deleting in a B-tree, a university project from 2020</span>
+							<span>Inserting and deleting step by step, a university project</span>
 						</li>
 						<li>
 							<a href="https://spanningtree.lucask.dev">Spanning Tree</a>
-							<span>Simulation of the network protocol, a university project from 2020</span>
+							<span>Simulation of the network protocol, a university project</span>
 						</li>
 					</ul>
 				</div>
