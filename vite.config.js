@@ -20,6 +20,7 @@ const cleanUrls = () => {
 };
 
 export default defineConfig({
+	appType: 'mpa', // no fallback to index.html, so that a missing file is a 404
 	plugins: [cleanUrls()],
 	build: {
 		outDir: 'build', // firebase.json deploys this folder

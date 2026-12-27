@@ -1,0 +1,19 @@
+# Lucas Keller
+
+> Full-stack engineer from Stuttgart. Builds and runs software end to end: products with 10,000 users, AI pipelines and the cloud platform underneath.
+
+The home page is an interactive 3D circuit board. All of its text is in the HTML, one section per project.
+
+## Projects
+
+- [Watchtime Tracker](https://watchtime.lucask.dev/): shows 10,000 people where their YouTube and Twitch time goes
+- [job-search](https://github.com/xD33m/job-search-case-study): AI platform that reads the German job market every day, case study
+- [Private cloud platform](https://github.com/xD33m/homelab): about thirty containers, defined entirely as code
+- [imax-seats](https://github.com/xD33m/imax-seats): alerts for new IMAX screenings
+- [finance](https://lucask.dev/#finance): bookkeeping that sorts bookings with rules and AI
+- [Smart Home Planner](https://lucask.dev/#smart-home): plan sensors and automations on a floor plan
+
+## Contact
+
+- [GitHub](https://github.com/xD33m)
+- [LinkedIn](https://www.linkedin.com/in/lucas-keller-113659213)

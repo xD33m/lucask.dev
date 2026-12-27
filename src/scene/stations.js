@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
 	COLOR, block, canvas, clamp, display, ease, extrude, finish, font, glow, gold, instances, lathe, material, merge, mesh, mix,
-	movingDisplay, place, plastic, polygon, print, random, repeat, roundedRect, sheet, slab, smooth, steel, texture, tin, wire, zone,
+	movingDisplay, place, plastic, polygon, print, random, repeat, rest, roundedRect, sheet, slab, smooth, steel, texture, tin, wire, zone,
 } from './kit.js';
 
 const PAPER = '#f4f3ec';
@@ -1519,17 +1519,21 @@ function smarthome() {
 	};
 }
 
-export function createStations(stacks) {
-	const at = (station, x, z) => {
-		station.group.position.set(x, 0, z);
-		return station;
+/** Builds one station after the other, with a break in between. */
+export async function createStations(stacks) {
+	const plan = {
+		watchtime: [watchtime, 40, -39],
+		jobs: [jobs, 39, -5.5],
+		homelab: [() => homelab(stacks), 54, 41],
+		imax: [imax, -1, 44],
+		smarthome: [smarthome, -52, 44],
+		finance: [finance, -83, 0],
 	};
-	return {
-		watchtime: at(watchtime(), 40, -39),
-		jobs: at(jobs(), 39, -5.5),
-		homelab: at(homelab(stacks), 54, 41),
-		imax: at(imax(), -1, 44),
-		smarthome: at(smarthome(), -52, 44),
-		finance: at(finance(), -83, 0),
-	};
+	const stations = {};
+	for (const [name, [build, x, z]] of Object.entries(plan)) {
+		stations[name] = build();
+		stations[name].group.position.set(x, 0, z);
+		await rest();
+	}
+	return stations;
 }

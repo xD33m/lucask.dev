@@ -3,7 +3,8 @@ const stage = document.getElementById('stage');
 const poster = document.getElementById('poster');
 const sections = [...document.querySelectorAll('[data-view]')];
 const query = new URLSearchParams(location.search);
-const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const status = document.getElementById('status');
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const byView = (view) => sections.find((s) => s.dataset.view === view);
@@ -14,6 +15,7 @@ const fromAddress = () => sections.find((s) => `#${s.id}` === location.hash)?.da
 
 let at = null; // the open section
 let scene = null; // stays empty without WebGL
+let returning = false; // a label gets the focus because its section has closed
 
 /**
  * Opens a section: its text, its still picture and its place on the board.
@@ -25,13 +27,19 @@ function show(view, { stay, cut } = {}) {
 	for (const s of sections) s.classList.toggle('on', s.dataset.view === view);
 	root.dataset.at = view;
 	const section = byView(view);
+	for (const a of document.querySelectorAll('.bar nav a')) {
+		if (a.hash === `#${section.id}`) a.setAttribute('aria-current', 'true');
+		else a.removeAttribute('aria-current');
+	}
 	document.title = view === 'home' ? homeTitle : `${section.querySelector('h2').textContent} | Lucas Keller`;
 	stage.querySelector('source').srcset = `/posters/${view}-tall.webp`;
 	poster.src = `/posters/${view}-wide.webp`;
 	scene?.go(view, { stay, cut });
 	section.querySelector('.text').scrollTop = 0;
 	// The keyboard and screen readers follow: into the text, and back to the label it was opened from.
+	returning = true;
 	if (before) (section.querySelector('h2') ?? section.querySelector(`[data-pin="${before}"]`))?.focus({ preventScroll: true });
+	returning = false;
 }
 
 /** Set while a section closes because the visitor zoomed out of it: the camera stays theirs. */
@@ -61,6 +69,9 @@ function step(by) {
 	open(round[i < 0 ? (by > 0 ? 0 : round.length - 1) : (i + by + round.length) % round.length]);
 }
 
+/** Shift and an arrow key turn the board like a drag of so many pixels. */
+const TURNS = { ArrowLeft: [-50, 0], ArrowRight: [50, 0], ArrowUp: [0, -40], ArrowDown: [0, 40] };
+
 function navigation() {
 	history.scrollRestoration = 'manual';
 	root.classList.add('app');
@@ -82,8 +93,11 @@ function navigation() {
 	addEventListener('keydown', (e) => {
 		if (e.ctrlKey || e.metaKey || e.altKey) return;
 		if (e.key === 'Escape') open('home');
+		else if (e.shiftKey && TURNS[e.key]) scene?.turn(...TURNS[e.key]);
 		else if (e.key === 'ArrowLeft') step(-1);
 		else if (e.key === 'ArrowRight') step(1);
+		// Single characters only count on the buttons of the view. Elsewhere they would get in the way of speech input.
+		else if (!e.target.closest?.('.zoom')) return;
 		else if (e.key === '+') zoom(0.69);
 		else if (e.key === '-') zoom(1.45);
 		else if (e.key === '0') scene?.go(at);
@@ -126,17 +140,21 @@ function useStills() {
 
 function hasWebGL() {
 	if (query.has('stills')) return false;
-	// A software renderer would only stutter, so it gets the pictures too.
-	const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !query.has('force3d') });
-	gl?.getExtension('WEBGL_lose_context')?.loseContext();
-	return Boolean(gl);
+	// A software renderer would only stutter, so it gets the pictures too. Chrome hands one out even with the caveat set.
+	const force = query.has('force3d');
+	const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: !force });
+	if (!gl) return false;
+	const info = gl.getExtension('WEBGL_debug_renderer_info');
+	const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+	gl.getExtension('WEBGL_lose_context')?.loseContext();
+	return force || !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
 }
 
 const names = (id) => [...document.querySelectorAll(`#${id} li`)].map((li) => li.textContent);
 
 async function start() {
 	const { createScene } = await import('./scene/index.js');
-	const made = await createScene({ host: stage, tools: names('tools'), stacks: names('stacks'), still });
+	const made = await createScene({ host: stage, tools: names('tools'), stacks: names('stacks'), still: calm.matches });
 	const { stations } = made;
 	scene = made;
 	scene.go(at, { cut: true });
@@ -144,10 +162,30 @@ async function start() {
 	const pins = [...document.querySelectorAll('[data-pin]')];
 
 	let time3d = 0;
-	let awake = 0; // seconds of movement left after a click, for visitors who prefer less motion
+	let awake = 0; // seconds of movement left after a click, while the models stand still
+	let moving = true;
+	let paused = false; // by the button, which also stops the counter
+	const motionButton = document.querySelector('[data-motion]');
+	const move = (on) => {
+		moving = on;
+		motionButton.title = on ? 'Pause motion' : 'Play motion';
+		motionButton.setAttribute('aria-label', motionButton.title);
+		motionButton.classList.toggle('off', !on);
+	};
+	move(!calm.matches);
+	motionButton.addEventListener('click', () => {
+		paused = moving;
+		awake = 0;
+		move(!moving);
+	});
+	calm.addEventListener('change', () => {
+		made.still = calm.matches;
+		paused = false;
+		move(!calm.matches);
+	});
 
 	const paint = (dt) => {
-		const motion = still && awake <= 0 ? 0 : dt;
+		const motion = moving || awake > 0 ? dt : 0;
 		awake -= dt;
 		time3d += motion;
 		made.frame(time3d, dt, motion);
@@ -195,7 +233,7 @@ async function start() {
 		// the time of a frame can lie before the moment the loop was started
 		const ms = Math.max(now - before, 0);
 		before = now;
-		stations.watchtime.tick(ms / 1000);
+		if (!paused || awake > 0) stations.watchtime.tick(ms / 1000);
 		paint(Math.min(ms / 1000, 0.2));
 		if (!made.watchSpeed(ms) && !query.has('force3d')) giveUp();
 	};
@@ -217,10 +255,20 @@ async function start() {
 		const label = stations[name].trigger();
 		awake = 8;
 		if (label) buttons[name].textContent = label;
+		// What happens on the board, for those who cannot see it. Emptied first, so that it is read out every time.
+		status.textContent = '';
+		setTimeout(() => (status.textContent = buttons[name].dataset.said ?? ''), 60);
 	};
 	for (const pin of pins) {
 		pin.addEventListener('pointerenter', () => made.mark(pin.dataset.pin));
 		pin.addEventListener('pointerleave', () => made.mark(null));
+		pin.addEventListener('blur', () => made.mark(null));
+		pin.addEventListener('focus', () => {
+			if (returning) return;
+			made.mark(pin.dataset.pin);
+			// the keyboard reaches labels outside the window too, so the board comes back into view
+			if (pin.classList.contains('gone')) made.go('home');
+		});
 	}
 	for (const [name, button] of Object.entries(buttons)) button.addEventListener('click', () => act(name));
 
@@ -353,6 +401,7 @@ function hands(made, click) {
 		},
 		{ passive: false },
 	);
+	for (const b of document.querySelectorAll('[data-turn]')) b.addEventListener('click', () => made.turn(Number(b.dataset.turn), 0));
 	for (const b of document.querySelectorAll('[data-zoom]')) {
 		b.addEventListener('click', () => (Number(b.dataset.zoom) ? zoom(Number(b.dataset.zoom)) : made.go(at)));
 	}

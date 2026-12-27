@@ -23,6 +23,8 @@ npm test         # checks the build
 
 The page opens on the whole board. Drag turns it, the wheel or a pinch zooms, the right button or two fingers move it. A click on a project flies in, Esc or Back returns, and the arrow keys or a swipe lead to the next one. Every section has its own address, such as `/#job-search`.
 
+Everything also works without dragging and without a mouse: Tab reaches every label, also those outside the window, Shift and an arrow key turn the board, and the buttons turn, zoom and stop all movement. With "reduce motion" set, the models stand still until the visitor starts them. Browsers without a graphics card get still pictures, and so do Lighthouse and PageSpeed Insights: their score is that of the page around the 3D scene.
+
 The names of the homelab containers and of the header pins come from the lists in `index.html`.
 
 ## Hosting

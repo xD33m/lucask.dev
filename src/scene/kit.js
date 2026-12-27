@@ -286,6 +286,9 @@ export function print(text, height, { align = 'left', color = COLOR.silk, weight
 }
 
 /** Repeatable random numbers, so the board looks the same on every visit. */
+/** Ends the running task, so that the browser can answer clicks and paint between two pieces of work. */
+export const rest = () => new Promise((done) => setTimeout(done));
+
 export function random(seed) {
 	let a = seed;
 	return () => {
