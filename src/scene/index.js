@@ -374,20 +374,24 @@ export async function createScene({ host, tools, stacks, still }) {
 			frame(0, 0, 0, { fresh: true });
 			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
 			times.push(performance.now() - start);
-			if (times.at(-1) > 100) break;
+			// one slow frame is the card preparing itself, two in a row are a slow card
+			if (Math.min(times.at(-1), times.at(-2) ?? 0) > 100) break;
 		}
 		rig.fly(pose(view), true);
 		return times.slice(-9).sort((x, y) => x - y)[Math.min(times.length, 9) >> 1];
 	}
+	const measured = [];
 	if (level === 1) {
 		const before = measure();
+		measured.push(before);
 		// The best step costs about twice as much. Only try it where that leaves time to spare.
 		if (before < 8) {
 			level = 0;
 			applyQuality();
 			frame(0, 0, 0, { fresh: true });
 			await rest();
-			if (measure() > 11) {
+			measured.push(measure());
+			if (measured[1] > 11) {
 				level = 1;
 				applyQuality();
 				frame(0, 0, 0, { fresh: true });
@@ -423,9 +427,9 @@ export async function createScene({ host, tools, stacks, still }) {
 			pointer.y = y;
 		},
 		tool: board.tool,
-		/** The present step of QUALITY, 0 is the best. */
-		get level() {
-			return level;
+		/** The present step of QUALITY, 0 is the best, and the frame times that decided on it. */
+		get quality() {
+			return { level, measured };
 		},
 		/** Follows the pointer. Without a position it lets go. */
 		point(x, y) {
