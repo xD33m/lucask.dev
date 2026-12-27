@@ -16,7 +16,7 @@ import { createStations } from './stations.js';
  */
 const VIEWS = {
 	home: {
-		from: [54, 172, 164], to: [-2, 0, 2], size: [240, 176], side: 0.075, free: 0.88, lift: 0.035,
+		from: [54, 172, 164], to: [-2, 0, 2], size: [240, 176], side: 0.075, free: 0.83, lift: 0.035,
 		tall: { from: [150, 215, 95], to: [8, 0, -4], size: [190, 0], side: 0, lift: 0.13 },
 	},
 	watchtime: { from: [54, 62, -4], to: [40, 4, -40], size: [48, 34], side: 0.2 },
