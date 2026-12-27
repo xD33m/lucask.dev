@@ -1,3 +1,5 @@
+import { createScroll } from './scroll.js';
+
 const root = document.documentElement;
 const stage = document.getElementById('stage');
 const loading = document.getElementById('loading');
@@ -5,6 +7,8 @@ const sections = [...document.querySelectorAll('[data-view]')];
 const query = new URLSearchParams(location.search);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
 const status = document.getElementById('status');
+/** Upright phones scroll through the sections. Everything else explores the board freely. */
+const phone = matchMedia('(max-aspect-ratio: 1/1) and (max-width: 40rem)');
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const byView = (view) => sections.find((s) => s.dataset.view === view);
@@ -23,6 +27,22 @@ let returning = false; // a label gets the focus because its section has closed
  */
 function show(view, { stay, cut } = {}) {
 	const before = at;
+	const section = settle(view);
+	scene?.go(view, { stay, cut });
+	section.querySelector('.text').scrollTop = 0;
+	if (scroll.on) {
+		scroll.jump(sections.indexOf(section));
+		// the text appears like on large screens, while the camera flies
+		for (const s of sections) s.classList.toggle('jumped', s === section);
+	}
+	// The keyboard and screen readers follow: into the text, and back to the label it was opened from.
+	returning = true;
+	if (before) (section.querySelector('h2') ?? section.querySelector(`[data-pin="${before}"]`))?.focus({ preventScroll: true });
+	returning = false;
+}
+
+/** Makes a section the open one: its text, its entry in the menu, its title and its still picture. */
+function settle(view) {
 	at = view;
 	for (const s of sections) s.classList.toggle('on', s.dataset.view === view);
 	root.dataset.at = view;
@@ -32,14 +52,28 @@ function show(view, { stay, cut } = {}) {
 		else a.removeAttribute('aria-current');
 	}
 	document.title = view === 'home' ? homeTitle : `${section.querySelector('h2').textContent} | Lucas Keller`;
+	if (scroll.on) root.style.setProperty('--sheet', `${section.dataset.sheet}px`);
 	if (!root.classList.contains('ready')) picture();
-	scene?.go(view, { stay, cut });
-	section.querySelector('.text').scrollTop = 0;
-	// The keyboard and screen readers follow: into the text, and back to the label it was opened from.
-	returning = true;
-	if (before) (section.querySelector('h2') ?? section.querySelector(`[data-pin="${before}"]`))?.focus({ preventScroll: true });
-	returning = false;
+	return section;
 }
+
+let scrubbing = false; // the page is on its way between two sections
+
+/** On phones the finger moves the page, and the page moves the camera. */
+const scroll = createScroll(sections, ({ a, b, t }) => {
+	const [from, to] = [sections[a].dataset.view, sections[b].dataset.view];
+	const near = t < 0.5 ? from : to;
+	// After a jump the page already rests where the camera is still flying to.
+	if (a === b && near === at && !scrubbing) return;
+	if (near !== at) settle(near);
+	scrubbing = a !== b;
+	for (const s of sections) s.classList.remove('jumped');
+	scene?.track(from, to, t);
+	// The address follows once the page rests. Browsers allow only so many changes.
+	if (!scrubbing && fromAddress() !== at) {
+		history.replaceState(at === 'home' ? null : history.state, '', at === 'home' ? location.pathname + location.search : `#${byView(at).id}`);
+	}
+});
 
 /** Shows the still picture of the open section. */
 function picture() {
@@ -81,7 +115,13 @@ const TURNS = { ArrowLeft: [-50, 0], ArrowRight: [50, 0], ArrowUp: [0, -40], Arr
 function navigation() {
 	history.scrollRestoration = 'manual';
 	root.classList.add('app');
+	scroll.on = phone.matches;
 	show(fromAddress());
+	phone.addEventListener('change', () => {
+		const view = at;
+		scroll.on = phone.matches;
+		show(view, { cut: true });
+	});
 	addEventListener('popstate', () => {
 		const view = fromAddress();
 		if (view !== at) show(view, { stay });
@@ -112,7 +152,7 @@ function navigation() {
 	// A swipe across the text leads to the next section. Up and down still scrolls it.
 	let swipe = null;
 	addEventListener('pointerdown', (e) => {
-		swipe = e.pointerType === 'touch' && e.isPrimary && at !== 'home' && e.target.closest?.('.text') ? e : null;
+		swipe = e.pointerType === 'touch' && e.isPrimary && !scroll.on && at !== 'home' && e.target.closest?.('.text') ? e : null;
 	});
 	addEventListener('pointercancel', () => (swipe = null));
 	addEventListener('pointerup', (e) => {
@@ -133,7 +173,7 @@ function navigation() {
 
 /** Zooms at a place on the screen. Far enough out, the open section closes and the board is free again. */
 function zoom(factor, x, y) {
-	if (!scene?.zoom(factor, x, y)) return;
+	if (!scene?.zoom(factor, x, y) || scroll.on) return;
 	stay = true;
 	open('home');
 }
@@ -366,6 +406,8 @@ function hands(made, click) {
 				return;
 			}
 			if (!far && Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6) return;
+			// up and down belongs to the page there, sideways turns the board
+			if (!far && scroll.on && e.pointerType === 'touch' && Math.abs(e.clientY - start.y) >= Math.abs(e.clientX - start.x)) return;
 			if (!far) {
 				far = true;
 				Object.assign(held, start);
@@ -408,6 +450,7 @@ function hands(made, click) {
 	addEventListener(
 		'wheel',
 		(e) => {
+			if (scroll.on && !e.ctrlKey) return;
 			const text = e.target.closest?.('.text');
 			if (!e.ctrlKey && text && text.scrollHeight > text.clientHeight + 1) return;
 			e.preventDefault();
@@ -417,6 +460,8 @@ function hands(made, click) {
 		},
 		{ passive: false },
 	);
+	const tools = document.querySelector('[data-tools]');
+	tools.addEventListener('click', () => tools.setAttribute('aria-expanded', root.classList.toggle('tools-open')));
 	for (const b of document.querySelectorAll('[data-turn]')) b.addEventListener('click', () => made.turn(Number(b.dataset.turn), 0));
 	for (const b of document.querySelectorAll('[data-zoom]')) {
 		b.addEventListener('click', () => (Number(b.dataset.zoom) ? zoom(Number(b.dataset.zoom)) : made.go(at)));

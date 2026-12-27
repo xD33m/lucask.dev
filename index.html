@@ -48,12 +48,13 @@
 			<button type="button" data-step="1" aria-label="Next" aria-keyshortcuts="ArrowRight"></button>
 		</nav>
 		<div class="zoom" role="group" aria-label="View">
-			<button type="button" class="reset" data-zoom="0">Reset view</button>
+			<button type="button" class="reset" data-zoom="0">Reset<span> view</span></button>
 			<button type="button" class="motion" data-motion aria-label="Pause motion" title="Pause motion"></button>
 			<button type="button" class="turn" data-turn="-90" aria-label="Turn left" title="Turn left" aria-keyshortcuts="Shift+ArrowLeft"></button>
 			<button type="button" class="turn" data-turn="90" aria-label="Turn right" title="Turn right" aria-keyshortcuts="Shift+ArrowRight"></button>
 			<button type="button" data-zoom="1.45" aria-label="Zoom out">&minus;</button>
 			<button type="button" data-zoom="0.69" aria-label="Zoom in">+</button>
+			<button type="button" class="tools-button" data-tools aria-label="3D view controls" aria-expanded="false"></button>
 		</div>
 
 		<div class="loading-bar" id="loading" role="progressbar" aria-label="Loading 3D view" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -80,6 +81,7 @@
 					<p class="hint">
 						<span class="mouse">Drag to turn, scroll to zoom, click a project.</span>
 						<span class="touch">Drag to turn, pinch to zoom, tap a project.</span>
+						<span class="phone">Scroll or tap a project. Swipe sideways to turn.</span>
 					</p>
 				</div>
 			</section>
