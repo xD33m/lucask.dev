@@ -1,6 +1,6 @@
 const root = document.documentElement;
 const stage = document.getElementById('stage');
-const poster = document.getElementById('poster');
+const loading = document.getElementById('loading');
 const sections = [...document.querySelectorAll('[data-view]')];
 const query = new URLSearchParams(location.search);
 const calm = matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,14 +32,20 @@ function show(view, { stay, cut } = {}) {
 		else a.removeAttribute('aria-current');
 	}
 	document.title = view === 'home' ? homeTitle : `${section.querySelector('h2').textContent} | Lucas Keller`;
-	stage.querySelector('source').srcset = `/posters/${view}-tall.webp`;
-	poster.src = `/posters/${view}-wide.webp`;
+	if (!root.classList.contains('ready')) picture();
 	scene?.go(view, { stay, cut });
 	section.querySelector('.text').scrollTop = 0;
 	// The keyboard and screen readers follow: into the text, and back to the label it was opened from.
 	returning = true;
 	if (before) (section.querySelector('h2') ?? section.querySelector(`[data-pin="${before}"]`))?.focus({ preventScroll: true });
 	returning = false;
+}
+
+/** Shows the still picture of the open section. */
+function picture() {
+	for (const source of stage.querySelectorAll('source')) source.srcset = source.srcset.replace(/[a-z]+(?=-)/, at);
+	const img = stage.querySelector('img');
+	if (!img.src.includes(`/${at}-`)) img.src = img.src.replace(/[a-z]+(?=-wide)/, at);
 }
 
 /** Set while a section closes because the visitor zoomed out of it: the camera stays theirs. */
@@ -135,7 +141,9 @@ function zoom(factor, x, y) {
 /** Without WebGL every section shows a still picture of its station. */
 function useStills() {
 	scene = null;
+	root.classList.remove('ready', 'loading');
 	root.classList.add('no-3d');
+	picture();
 }
 
 function hasWebGL() {
@@ -153,15 +161,22 @@ function hasWebGL() {
 const names = (id) => [...document.querySelectorAll(`#${id} li`)].map((li) => li.textContent);
 
 async function start() {
-	const { createScene } = await import('./scene/index.js');
-	const made = await createScene({ host: stage, tools: names('tools'), stacks: names('stacks'), still: calm.matches });
+	/** Moves the loading bar, from 0 to 1. */
+	const progress = (share) => {
+		loading.setAttribute('aria-valuenow', Math.round(share * 100));
+		loading.style.setProperty('--done', share);
+	};
+	root.classList.add('loading');
+	const { START, createScene } = await import('./scene/index.js');
+	progress(0.02);
+	const made = await createScene({ host: stage, tools: names('tools'), stacks: names('stacks'), still: calm.matches, progress });
 	const { stations } = made;
 	scene = made;
 	scene.go(at, { cut: true });
 
 	const pins = [...document.querySelectorAll('[data-pin]')];
 
-	let time3d = 0;
+	let time3d = START;
 	let awake = 0; // seconds of movement left after a click, while the models stand still
 	let moving = true;
 	let paused = false; // by the button, which also stops the counter
@@ -209,12 +224,10 @@ async function start() {
 		// scripts/posters.mjs draws single frames through this. It also serves to time frames by hand.
 		root.classList.add('ready');
 		window.scene = made;
-		window.draw = (view, { type = 'image/webp', centered = false } = {}) => {
-			const seconds = 4;
+		window.draw = (view, { shape, type = 'image/webp', centered = false } = {}) => {
+			if (shape) return made.picture(view, shape).toDataURL(type, 0.8);
 			made.go(view, { cut: true, centered });
-			stations.watchtime.seconds = 37;
-			for (let i = 0; i < seconds * 20; i++) for (const st of Object.values(stations)) st.update(i / 20, 0.05);
-			made.frame(seconds, 0.5, 0.5, { fresh: true });
+			made.frame(START, 0, 0, { fresh: true });
 			return made.canvas.toDataURL(type, 0.8);
 		};
 		return;
@@ -245,7 +258,10 @@ async function start() {
 	};
 	document.addEventListener('visibilitychange', run);
 	run();
-	requestAnimationFrame(() => root.classList.add('ready'));
+	requestAnimationFrame(() => {
+		progress(1);
+		root.classList.replace('loading', 'ready');
+	});
 
 	addEventListener('resize', made.resize);
 	made.canvas.addEventListener('webglcontextlost', giveUp);

@@ -7,28 +7,7 @@ import { CHIP, createBoard } from './board.js';
 import { Rig } from './camera.js';
 import { COLOR, TOUCH, clamp, ease, mix, rest, smooth } from './kit.js';
 import { createStations } from './stations.js';
-
-/**
- * Where the camera stands for every section: [camera, target], in board units.
- * `size` is the width and height that must stay visible around the target.
- * `side` moves the subject to the right on wide screens, `lift` moves it up on tall ones, to leave room for the text.
- * `tall` replaces the view on tall screens.
- */
-const VIEWS = {
-	home: {
-		from: [54, 172, 164], to: [-2, 0, 2], size: [240, 176], side: 0.075, free: 0.83, lift: 0.035,
-		tall: { from: [150, 215, 95], to: [8, 0, -4], size: [190, 0], side: 0, lift: 0.13 },
-	},
-	watchtime: { from: [54, 62, -4], to: [40, 4, -40], size: [48, 34], side: 0.2 },
-	jobs: { from: [26, 56, 34], to: [38, 3, -7], size: [70, 30], side: 0.2 },
-	homelab: { from: [50, 42, 106], to: [54, 6, 38], size: [62, 44], side: 0.2 },
-	imax: { from: [-22, 36, 94], to: [-1, 8, 42], size: [48, 34], side: 0.2 },
-	smarthome: { from: [-40, 60, 93], to: [-52, 3, 43], size: [48, 36], side: 0.2 },
-	finance: { from: [-103, 44, 52], to: [-83, 7, -1], size: [47, 36], side: 0.2 },
-	stack: { from: [3, 40, -14], to: [-39, 1, -52], size: [52, 36], side: 0.16 },
-	more: { from: [-58, 92, -10], to: [-60, 0, -34], size: [70, 50], side: 0 },
-	contact: { from: [-19, 47, 38], to: [-28, 3, -4], size: [42, 40], side: 0.17 },
-};
+import { LENS, SHAPES, crop, fit } from '../views.js';
 
 /** The printed frame of every project: x from, x to, z from, z to. In the overview all of it can be clicked. */
 const AREAS = {
@@ -43,7 +22,6 @@ const AREAS = {
 /** Zooming out of a section past this share of the overview distance leaves it. */
 const LEAVE = 0.6;
 
-const LENS = 30;
 /**
  * From best to fastest. The first step draws more pixels than the screen has. Only devices that prove fast enough get it.
  * A slow device steps down until the picture runs smoothly.
@@ -125,10 +103,13 @@ function shadowCasters(scene) {
 	return new THREE.Group().add(...kinds.values());
 }
 
+/** The moment, in seconds, at which the models start. */
+export const START = 4;
+
 /** More pixels than this look no better, but cost time on large screens. */
 const MAX_PIXELS = 5e6;
 
-export async function createScene({ host, tools, stacks, still }) {
+export async function createScene({ host, tools, stacks, still, progress = () => {} }) {
 	await Promise.all(['900 expanded 100px', '700 expanded 100px', '500 expanded 100px', '800 100px'].map((f) => document.fonts.load(`${f} "Mona Sans Variable"`)));
 
 	const renderer = new THREE.WebGLRenderer({ antialias: false, stencil: false, depth: false, powerPreference: 'high-performance' });
@@ -162,9 +143,12 @@ export async function createScene({ host, tools, stacks, still }) {
 
 	const small = matchMedia('(max-width: 800px)').matches || renderer.capabilities.maxTextureSize < 8192;
 	await rest();
+	progress(0.05);
 	const board = await createBoard(tools, small ? 14 : renderer.capabilities.maxTextureSize < 16384 ? 24 : 32);
 	await rest();
+	progress(0.2);
 	const stations = await createStations(stacks);
+	progress(0.3);
 	scene.add(board.group, ...Object.values(stations).map((s) => s.group));
 
 	const camera = new THREE.PerspectiveCamera(LENS, 1, 4, 1800);
@@ -186,6 +170,8 @@ export async function createScene({ host, tools, stacks, still }) {
 	const rig = new Rig();
 	let view = 'home';
 	let held = false; // the visitor is dragging
+	let arrived = false; // the camera has just cut to a section, whose lights are already on
+	let cutout = null; // the part of the picture to draw, for the still pictures
 	const frustum = new THREE.Frustum();
 	const sphere = new THREE.Sphere();
 	const matrix = new THREE.Matrix4();
@@ -217,27 +203,16 @@ export async function createScene({ host, tools, stacks, still }) {
 		if (!rig.moved) rig.fly(pose(view), true);
 	}
 
-	/** Backs the camera off until the view's subject fits the free part of the screen. */
-	function distance(view, base) {
-		const tall = camera.aspect < 1;
-		const t = Math.tan(THREE.MathUtils.degToRad(LENS / 2)) * 2;
-		const freeWidth = view.free ?? (tall || !view.side ? 0.94 : 0.58);
-		const freeHeight = tall && view.side ? 0.5 : 0.84;
-		const need = Math.max(view.size[0] / (camera.aspect * freeWidth), view.size[1] / freeHeight) / t;
-		return Math.max(need / base, 0.62);
-	}
-
 	/** The place of a section's camera, for the present shape of the window. */
 	function pose(name, centered) {
-		const tall = camera.aspect < 1;
-		const v = (tall && VIEWS[name].tall) || VIEWS[name];
-		const arm = new THREE.Vector3().fromArray(v.from).sub(a.fromArray(v.to));
-		const { radius, phi, theta } = new THREE.Spherical().setFromVector3(arm);
+		const { from, to, distance, right, lift } = fit(name, camera.aspect);
+		const arm = new THREE.Vector3().fromArray(from).sub(a.fromArray(to));
+		const { phi, theta } = new THREE.Spherical().setFromVector3(arm);
 		return {
 			x: a.x, y: a.y, z: a.z,
-			yaw: theta, pitch: phi, zoom: Math.log(radius * distance(v, radius)),
-			right: tall || centered ? 0 : v.side,
-			lift: v.lift ?? (tall && v.side ? 0.22 : 0),
+			yaw: theta, pitch: phi, zoom: Math.log(distance),
+			right: centered ? 0 : right,
+			lift,
 		};
 	}
 
@@ -255,7 +230,8 @@ export async function createScene({ host, tools, stacks, still }) {
 		const pitch = clamp(rig.now.pitch - pointer.sy * 0.03, 0.08, 1.42);
 		camera.position.setFromSphericalCoords(reach, pitch, rig.now.yaw + pointer.sx * 0.045).add(target);
 		camera.lookAt(target);
-		camera.setViewOffset(width, height, -rig.now.right * width, rig.now.lift * height, width, height);
+		if (cutout) camera.setViewOffset(...cutout);
+		else camera.setViewOffset(width, height, -rig.now.right * width, rig.now.lift * height, width, height);
 		camera.updateMatrixWorld();
 		frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
 
@@ -273,7 +249,8 @@ export async function createScene({ host, tools, stacks, still }) {
 			s.updateProjectionMatrix();
 		}
 
-		board.update(time, dt, marked ?? over ?? view, view === 'contact' ? 0.8 : open * 0.7);
+		board.update(time, arrived ? 1 : dt, marked ?? over ?? view, view === 'contact' ? 0.8 : open * 0.7);
+		arrived = false;
 		board.group.visible = !warm || warm === 'board';
 		for (const [name, station] of Object.entries(stations)) {
 			// a little larger than the station, so that shadows from outside the picture stay
@@ -287,7 +264,7 @@ export async function createScene({ host, tools, stacks, still }) {
 		renderer.shadowMap.needsUpdate = fresh || count++ % 2 === 0;
 		floor.material.color.copy(scene.background).multiplyScalar(mix(0.75, 0.95, open));
 		scene.environmentIntensity = mix(0.85, 0.6, open);
-		vignette.darkness = mix(0.55, 0.15, open);
+		vignette.darkness = cutout ? 0 : mix(0.55, 0.15, open);
 		depth.cocMaterial.focusDistance = reach;
 		depth.cocMaterial.focusRange = reach * mix(0.7, 3, open);
 		depth.bokehScale = mix(1.8, 0.4, open);
@@ -357,15 +334,18 @@ export async function createScene({ host, tools, stacks, still }) {
 	}
 
 	resize();
+	// All models start in the middle of their work, in the same moment as on the still pictures.
 	for (const s of Object.values(stations)) {
-		for (let i = 0; i < 40; i++) s.update(i / 20, 0.05);
+		for (let i = 0; i < START * 20; i++) s.update(i / 20, 0.05);
 		await rest();
 	}
+	progress(0.35);
 
 	/**
 	 * Hands every shader, texture and shape to the graphics card while the still picture is showing.
 	 * Otherwise that happens when a model first comes into view, and the camera stops for it.
 	 */
+	let done = 0;
 	const culled = [];
 	const textures = new Set();
 	scene.traverse((o) => {
@@ -374,6 +354,7 @@ export async function createScene({ host, tools, stacks, still }) {
 	});
 	for (const map of textures) {
 		renderer.initTexture(map);
+		progress(0.35 + (0.2 * ++done) / textures.size);
 		await rest();
 	}
 	for (const o of culled) o.frustumCulled = false;
@@ -388,6 +369,7 @@ export async function createScene({ host, tools, stacks, still }) {
 		await rest();
 	}
 	await shadows;
+	progress(0.75);
 	renderer.setRenderTarget(null);
 	// one part after the other, then one effect after the other
 	const effects = composer.passes.slice(1).filter((pass) => pass.enabled);
@@ -402,6 +384,7 @@ export async function createScene({ host, tools, stacks, still }) {
 		await rest();
 	}
 	for (const o of culled) o.frustumCulled = true;
+	progress(0.85);
 
 	/**
 	 * True if a demanding view takes less than `limit` milliseconds. Reading a pixel waits for the graphics card.
@@ -459,7 +442,26 @@ export async function createScene({ host, tools, stacks, still }) {
 			view = name;
 			over = marked = null;
 			if (stay) rig.reframe(pose(name));
-			else rig.fly(pose(name, centered), cut || still);
+			else {
+				rig.fly(pose(name, centered), cut || still);
+				arrived = Boolean(cut);
+			}
+		},
+		/** Draws the still picture of a section for a kind of window, see SHAPES. */
+		picture(name, shape) {
+			const { left, right, top, bottom, scale } = crop(name, shape);
+			const { aspect, pixels } = SHAPES[shape];
+			const [w, h] = [aspect * pixels, pixels];
+			width = Math.round((left + right) * scale);
+			height = Math.round((top + bottom) * scale);
+			applyQuality();
+			camera.aspect = aspect;
+			rig.home = pose('home');
+			this.go(name, { cut: true });
+			cutout = [w, h, w / 2 - left * scale, h / 2 - top * scale, width, height];
+			frame(START, 0, 0, { fresh: true });
+			cutout = null;
+			return renderer.domElement;
 		},
 		get moved() {
 			return rig.moved;

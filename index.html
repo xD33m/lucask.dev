@@ -26,8 +26,10 @@
 		<a class="skip" href="#projects">Skip to the projects</a>
 		<div class="stage" id="stage" aria-hidden="true">
 			<picture>
-				<source media="(max-aspect-ratio: 1/1)" srcset="/posters/home-tall.webp" />
-				<img src="/posters/home-wide.webp" alt="" id="poster" fetchpriority="high" />
+				<source media="(max-aspect-ratio: 0.65)" srcset="/posters/home-tall.webp?v=2" />
+				<source media="(max-aspect-ratio: 1)" srcset="/posters/home-tablet.webp?v=2" />
+				<source media="(max-aspect-ratio: 1.4)" srcset="/posters/home-mid.webp?v=2" />
+				<img src="/posters/home-wide.webp?v=2" alt="" fetchpriority="high" />
 			</picture>
 		</div>
 		<div class="shade" aria-hidden="true"></div>
@@ -54,6 +56,10 @@
 			<button type="button" data-zoom="0.69" aria-label="Zoom in">+</button>
 		</div>
 
+		<div class="loading-bar" id="loading" role="progressbar" aria-label="Loading 3D view" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+			<span>Loading 3D</span>
+			<i></i>
+		</div>
 		<p class="unseen" id="status" role="status"></p>
 
 		<main>

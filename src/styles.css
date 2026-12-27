@@ -50,7 +50,6 @@
 
 .stage,
 .stage canvas,
-.stage img,
 .shade {
 	position: fixed;
 	inset: 0;
@@ -58,8 +57,29 @@
 	height: 100lvh;
 }
 
+/*
+ * The still picture lies exactly where the 3D scene appears. src/views.js has the numbers: --a and --b are the board
+ * units that the window has to show in width and height, --w is the width of the picture in units.
+ */
+.stage {
+	overflow: hidden;
+}
+
 .stage img {
-	object-fit: cover;
+	position: absolute;
+	top: calc(50% - 100% * var(--lift));
+	left: calc(50% + 100% * var(--right));
+	width: calc(min(100vw / var(--a), 100lvh / var(--b)) * var(--w));
+	max-width: none;
+	aspect-ratio: var(--r);
+	transform: translate(calc(var(--x) * -100%), calc(var(--y) * -100%));
+}
+
+.stage picture::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: var(--corners);
 }
 
 .stage canvas {
@@ -123,6 +143,65 @@
 .app .zoom {
 	right: var(--edge);
 	bottom: 1.4rem;
+}
+
+/* Stands where the buttons of the view appear once there is something to turn. */
+.app:not(.ready) .zoom,
+.loading-bar {
+	display: none;
+}
+
+.loading .loading-bar {
+	position: fixed;
+	z-index: 3;
+	right: var(--edge);
+	bottom: 1.4rem;
+	display: grid;
+	align-content: center;
+	gap: 0.5rem;
+	width: 11rem;
+	height: 2.75rem;
+	padding: 0 0.9rem;
+	font-size: 0.9rem;
+	font-weight: 700;
+	line-height: 1;
+	color: var(--silk);
+	background: #155c54;
+}
+
+.loading-bar i {
+	position: relative;
+	height: 4px;
+	overflow: hidden;
+	background: rgb(238 246 240 / 0.25);
+}
+
+.loading-bar i::before,
+.loading-bar i::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	background: var(--gold);
+	transform: scaleX(var(--done, 0));
+	transform-origin: 0 0;
+	transition: transform 0.4s;
+}
+
+/* A light runs along the bar all the time, also while the script is busy. */
+.loading-bar i::after {
+	width: 40%;
+	background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.75), transparent);
+	animation: working 1.1s linear infinite;
+}
+
+@keyframes working {
+	from {
+		transform: translateX(-100%);
+	}
+
+	to {
+		transform: translateX(250%);
+	}
 }
 
 .steps a,
@@ -636,6 +715,15 @@ footer {
 		left: var(--edge);
 		flex-wrap: wrap;
 		justify-content: flex-end;
+	}
+
+	.loading .loading-bar {
+		top: 3.7rem;
+		bottom: auto;
+	}
+
+	.loading:not([data-at='home']) .loading-bar {
+		top: 7rem;
 	}
 
 	.zoom .reset {

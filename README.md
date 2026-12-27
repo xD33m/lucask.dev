@@ -46,7 +46,7 @@ To go back to Firebase Hosting, turn that CNAME into an A record to `199.36.158.
 
 ## Still pictures
 
-Visitors without WebGL see still pictures, and the first one is shown while the 3D scene loads. After a visible change, render them again (needs Chromium: `npx playwright install chromium`):
+Visitors without WebGL see still pictures, and one is shown while the 3D scene loads. It lies exactly where the scene appears: `src/views.js` holds the cameras and places the pictures, one per section and window shape. Returning visitors keep them for a day, so raise `?v=` in `index.html` when they change. After a visible change, render them again (needs Chromium: `npx playwright install chromium`):
 
 ```sh
 npm run build && npm run posters && npm run build
