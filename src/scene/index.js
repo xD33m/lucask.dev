@@ -5,7 +5,7 @@ import {
 } from 'postprocessing';
 import { CHIP, createBoard } from './board.js';
 import { Rig } from './camera.js';
-import { COLOR, TOUCH, clamp, ease, mix, smooth } from './kit.js';
+import { COLOR, TOUCH, clamp, ease, mix, rest, smooth } from './kit.js';
 import { createStations } from './stations.js';
 
 /**
@@ -104,9 +104,6 @@ function studio(renderer) {
 	return map;
 }
 
-/** Lets the browser scroll and paint between two pieces of work. */
-const rest = () => new Promise((done) => setTimeout(done));
-
 /** More pixels than this look no better, but cost time on large screens. */
 const MAX_PIXELS = 5e6;
 
@@ -143,10 +140,10 @@ export async function createScene({ host, tools, stacks, still }) {
 	scene.add(rim, floor);
 
 	const small = matchMedia('(max-width: 800px)').matches || renderer.capabilities.maxTextureSize < 8192;
-	const board = createBoard(tools, small ? 14 : renderer.capabilities.maxTextureSize < 16384 ? 24 : 32);
 	await rest();
-	const stations = createStations(stacks);
+	const board = await createBoard(tools, small ? 14 : renderer.capabilities.maxTextureSize < 16384 ? 24 : 32);
 	await rest();
+	const stations = await createStations(stacks);
 	scene.add(board.group, ...Object.values(stations).map((s) => s.group));
 
 	const camera = new THREE.PerspectiveCamera(LENS, 1, 4, 1800);
@@ -225,7 +222,7 @@ export async function createScene({ host, tools, stacks, still }) {
 
 	/**
 	 * `motion` is the time step of the models. It is 0 while they stand still for visitors who prefer less motion.
-	 * `fresh` draws a single frame that does not build on the one before.
+	 * `fresh` draws a single frame that does not build on the one before. `warm` names a station to draw wherever it is.
 	 */
 	function frame(time, dt, motion = dt, { fresh, warm } = {}) {
 		rig.update(dt);
@@ -260,7 +257,7 @@ export async function createScene({ host, tools, stacks, still }) {
 			// a little larger than the station, so that shadows from outside the picture stay
 			sphere.center.copy(station.group.position).setY(8);
 			sphere.radius = 42;
-			station.group.visible = warm || frustum.intersectsSphere(sphere);
+			station.group.visible = warm === name || frustum.intersectsSphere(sphere);
 			if (station.group.visible) station.update(time, name === 'watchtime' ? dt : motion);
 		}
 		feel(dt);
@@ -338,7 +335,10 @@ export async function createScene({ host, tools, stacks, still }) {
 	}
 
 	resize();
-	for (const s of Object.values(stations)) for (let i = 0; i < 40; i++) s.update(i / 20, 0.05);
+	for (const s of Object.values(stations)) {
+		for (let i = 0; i < 40; i++) s.update(i / 20, 0.05);
+		await rest();
+	}
 
 	/**
 	 * Hands every shader, texture and shape to the graphics card while the still picture is showing.
@@ -355,10 +355,16 @@ export async function createScene({ host, tools, stacks, still }) {
 		await rest();
 	}
 	for (const o of culled) o.frustumCulled = false;
-	renderer.setRenderTarget(composer.inputBuffer);
-	await renderer.compileAsync(scene, camera);
+	for (const part of [board.group, ...Object.values(stations).map((s) => s.group)]) {
+		renderer.setRenderTarget(composer.inputBuffer);
+		await renderer.compileAsync(part, camera, scene);
+		await rest();
+	}
 	renderer.setRenderTarget(null);
-	frame(0, 0, 0, { fresh: true, warm: true });
+	for (const name of Object.keys(stations)) {
+		frame(0, 0, 0, { fresh: true, warm: name });
+		await rest();
+	}
 	for (const o of culled) o.frustumCulled = true;
 
 	/**
@@ -366,7 +372,7 @@ export async function createScene({ host, tools, stacks, still }) {
 	 * Cards rest at a low speed and need up to half a second to wake up, so a slow one gets some time.
 	 */
 	const measured = [];
-	function keepsUp(limit) {
+	async function keepsUp(limit) {
 		const gl = renderer.getContext();
 		const pixel = new Uint8Array(4);
 		const times = [];
@@ -378,6 +384,7 @@ export async function createScene({ host, tools, stacks, still }) {
 			frame(0, 0, 0, { fresh: true });
 			gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
 			times.push(performance.now() - start);
+			await rest();
 			if (times.length >= 7) typical = times.slice(-7).sort((x, y) => x - y)[3];
 			// one very slow frame is the card preparing itself, two in a row are a slow card
 			if (Math.min(times.at(-1), times.at(-2) ?? 0) > 100) break;
@@ -387,11 +394,11 @@ export async function createScene({ host, tools, stacks, still }) {
 		return typical <= limit;
 	}
 	// The best step costs about twice as much. Only try it where that leaves time to spare.
-	if (level === 1 && keepsUp(7)) {
+	if (level === 1 && (await keepsUp(7))) {
 		await rest();
 		level = 0;
 		applyQuality();
-		if (!keepsUp(11)) {
+		if (!(await keepsUp(11))) {
 			level = 1;
 			applyQuality();
 		}
@@ -426,6 +433,11 @@ export async function createScene({ host, tools, stacks, still }) {
 			pointer.y = y;
 		},
 		tool: board.tool,
+		/** Set for visitors who prefer less motion: the camera cuts, and nothing follows the pointer. */
+		set still(on) {
+			still = on;
+			if (on) pointer.x = pointer.y = 0;
+		},
 		/** The present step of QUALITY, 0 is the best, and the frame times that decided on it. */
 		get quality() {
 			return { level, measured };

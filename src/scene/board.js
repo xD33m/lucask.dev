@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
 	COLOR, block, canvas, clamp, ease, extrude, finish, font, glow, gold, instances, lathe, material, merge, mesh, place, plastic, polygon,
-	print, random, repeat, roundedRect, sheet, slab, steel, texture, tin, zone,
+	print, random, repeat, rest, roundedRect, sheet, slab, steel, texture, tin, zone,
 } from './kit.js';
 import { can, capacitor, chip, coil, crystal, flatSocket, lamp, resistor, screw, shield } from './parts.js';
 import { Traces } from './traces.js';
@@ -470,13 +470,20 @@ function body(ctx, heights) {
 	return [board, mesh(merge(rings), gold()), dots];
 }
 
-export function createBoard(tools, detail) {
+export async function createBoard(tools, detail) {
 	const group = new THREE.Group();
 	const traces = new Traces();
 	for (const { to, lanes, path } of BUSES) traces.bus(path, lanes, CHANNELS.indexOf(to));
 	const { group: parts, vias, notes } = population(traces);
+	await rest();
 	const { mesh: copper, uniforms } = traces.build(CHANNELS.length);
-	const [board, rings, stitching] = body(surface(traces, notes, vias, detail, PAINT), surface(traces, notes, vias, detail / 2, RELIEF));
+	await rest();
+	const paint = surface(traces, notes, vias, detail, PAINT);
+	await rest();
+	const relief = surface(traces, notes, vias, detail / 2, RELIEF);
+	await rest();
+	const [board, rings, stitching] = body(paint, relief);
+	await rest();
 
 	// rows of vias along the edge tie the copper areas together
 	for (let x = -98; x < 106; x += 3) for (const z of [-70.4, 70.4]) if (z < 0 || x < 55 || x > 81) stitching.push([x, z]);
@@ -488,9 +495,14 @@ export function createBoard(tools, detail) {
 	vias3d.castShadow = false;
 
 	const posts = repeat([[lathe([[0, -13], [3.2, -13], [3.4, -12.8], [3.4, -3.4], [3.2, -3.2], [0, -3.2]], 6), gold()]], HOLES);
+	await rest();
 	const chipset = processor();
+	await rest();
 	const tool = header(tools);
-	group.add(posts, board, rings, copper, vias3d, chipset.group, sockets(), tool.group, parts, repeat(screw(), HOLES));
+	await rest();
+	const ports = sockets();
+	await rest();
+	group.add(posts, board, rings, copper, vias3d, chipset.group, ports, tool.group, parts, repeat(screw(), HOLES));
 
 	const powers = CHANNELS.map(() => 0);
 	return {

@@ -34,3 +34,14 @@ test('every section has a camera view and still pictures', () => {
 		}
 	}
 });
+
+test('the font that is loaded early is the one the styles use', () => {
+	const [, font] = home.match(/rel="preload" href="\/(assets\/[^"]+\.woff2)"/);
+	assert.ok(existsSync(new URL(`../build/${font}`, import.meta.url)));
+	const styles = home.match(/assets\/[^"]+\.css/g).map(read).join('');
+	assert.ok(styles.includes(font));
+});
+
+test('buttons without text have a name', () => {
+	for (const [button] of home.matchAll(/<button[^>]*><\/button>/g)) assert.match(button, /aria-label="[^"]+"/, button);
+});
