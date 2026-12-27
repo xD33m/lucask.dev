@@ -49,7 +49,7 @@ const LENS = 30;
  * A slow device steps down until the picture runs smoothly.
  */
 const QUALITY = [
-	{ ratio: 2, over: 1.5, pixels: 8e6, shadow: 4096, samples: 4, occlusion: 'High', blur: true },
+	{ ratio: 2, over: 1.5, pixels: 5.6e6, shadow: 4096, samples: 4, occlusion: 'High', blur: true },
 	{ ratio: 2, shadow: 4096, samples: 4, occlusion: 'Medium', blur: true },
 	{ ratio: 1.5, shadow: 4096, samples: 4, occlusion: 'Low', blur: true },
 	{ ratio: 1.25, shadow: 2048, samples: 0, occlusion: 'Low', blur: false },
