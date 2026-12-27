@@ -7,7 +7,7 @@ const page = (name) => resolve(import.meta.dirname, `${name}.html`);
 const cleanUrls = () => {
 	const rewrite = (req, _res, next) => {
 		const [path, query] = req.url.split('?');
-		if (['/privacy', '/tos', '/delete-account'].includes(path)) {
+		if (['/privacy', '/tos', '/delete-account', '/impressum'].includes(path)) {
 			req.url = `${path}.html${query ? `?${query}` : ''}`;
 		}
 		next();
@@ -26,7 +26,7 @@ export default defineConfig({
 		target: 'es2022',
 		chunkSizeWarningLimit: 800, // three.js, loaded after the first paint
 		rollupOptions: {
-			input: ['index', 'privacy', 'tos', 'delete-account'].map(page),
+			input: ['index', 'privacy', 'tos', 'delete-account', 'impressum'].map(page),
 		},
 	},
 });

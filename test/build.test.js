@@ -11,6 +11,7 @@ test('the pages linked from the stores and from Google Play exist', () => {
 	assert.match(read('privacy.html'), /<section id="browsers">/);
 	assert.match(read('tos.html'), /<h1>Terms of Service<\/h1>/);
 	assert.match(read('delete-account.html'), /Delete my Watchtime Tracker account/);
+	assert.match(read('impressum.html'), /§ 5 DDG/);
 });
 
 test('every link inside a page has a target', () => {
