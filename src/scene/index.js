@@ -104,6 +104,27 @@ function studio(renderer) {
 	return map;
 }
 
+/**
+ * One stand-in for every kind of mesh that throws a shadow, to compile the shaders of the shadow map ahead of time.
+ * Three only does that when the first shadow is drawn, and the page stands still for up to half a second.
+ */
+function shadowCasters(scene) {
+	const sides = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+	const kinds = new Map();
+	scene.traverse((o) => {
+		if (!o.isMesh || !o.castShadow) return;
+		for (const { side, map } of [o.material].flat()) {
+			const kind = `${side} ${Boolean(map)} ${Boolean(o.isInstancedMesh)} ${Boolean(o.instanceColor)}`;
+			if (kinds.has(kind)) continue;
+			const material = new THREE.MeshDepthMaterial({ side: sides[side], map });
+			const twin = o.isInstancedMesh ? new THREE.InstancedMesh(o.geometry, material, 1) : new THREE.Mesh(o.geometry, material);
+			if (o.instanceColor) twin.setColorAt(0, new THREE.Color());
+			kinds.set(kind, twin);
+		}
+	});
+	return new THREE.Group().add(...kinds.values());
+}
+
 /** More pixels than this look no better, but cost time on large screens. */
 const MAX_PIXELS = 5e6;
 
@@ -356,11 +377,17 @@ export async function createScene({ host, tools, stacks, still }) {
 		await rest();
 	}
 	for (const o of culled) o.frustumCulled = false;
+	renderer.setRenderTarget(composer.inputBuffer);
+	const { fog } = scene;
+	scene.fog = null; // shadows are drawn without it
+	const shadows = renderer.compileAsync(shadowCasters(scene), camera, scene);
+	scene.fog = fog;
 	for (const part of [board.group, ...Object.values(stations).map((s) => s.group)]) {
 		renderer.setRenderTarget(composer.inputBuffer);
 		await renderer.compileAsync(part, camera, scene);
 		await rest();
 	}
+	await shadows;
 	renderer.setRenderTarget(null);
 	// one part after the other, then one effect after the other
 	const effects = composer.passes.slice(1).filter((pass) => pass.enabled);
