@@ -291,6 +291,11 @@ main .text > *,
 	padding: 0.5rem 0;
 }
 
+.note {
+	color: var(--silk-soft);
+	font-weight: 500;
+}
+
 /* The cut corner repeats the 45 degree bends of the traces. */
 .button {
 	display: inline-block;

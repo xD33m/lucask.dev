@@ -55,9 +55,9 @@
 					<a href="#watchtime-tracker" data-pin="watchtime">Watchtime Tracker</a>
 					<a href="#job-search" data-pin="jobs">job-search</a>
 					<a href="#homelab" data-pin="homelab">Private cloud</a>
+					<a href="#finance" data-pin="finance">finance</a>
+					<a href="#smart-home" data-pin="smarthome">Smart Home</a>
 					<a href="#imax-seats" data-pin="imax">imax-seats</a>
-					<a href="#westwing-notif" data-pin="westwing">westwing-notif</a>
-					<a href="#floating-twitch-chat" data-pin="chat">Floating Twitch Chat</a>
 				</nav>
 				<div class="text">
 					<h1>Lucas Keller<span class="unseen">, full-stack engineer</span></h1>
@@ -143,6 +143,44 @@
 				</div>
 			</section>
 
+			<section class="scene" id="finance" data-view="finance">
+				<div class="text">
+					<h2 tabindex="-1">finance</h2>
+					<p>
+						A finance platform that does the bookkeeping by itself. It collects bookings from several banks, sorts them with rules,
+						learned payees and a language model, matches receipts and shows where the money goes, in one app for phone and desktop.
+					</p>
+					<p>
+						Private by design: it runs on my own cloud, account numbers never reach the model, AI spending has a hard monthly cap,
+						and more than 2,700 automated tests guard it.
+					</p>
+					<p class="tech">Python, FastAPI, PostgreSQL, React, Firefly III, DeepSeek</p>
+					<p class="links">
+						<button type="button" class="button" data-try="finance">Send in bookings</button>
+						<span class="note">Private code, shown with demo data</span>
+					</p>
+				</div>
+			</section>
+
+			<section class="scene" id="smart-home" data-view="smarthome">
+				<div class="text">
+					<h2 tabindex="-1">Smart Home Planner</h2>
+					<p>
+						Design a smart home before buying a single device. Sensors and switches are dragged onto the floor plan, automations
+						are checked live against the hardware, wiring is drawn in 3D, and the shopping list writes itself.
+					</p>
+					<p>
+						AI does the market research: the planner briefs it, validates the answer and previews every change on the plan, as one
+						step that can be undone.
+					</p>
+					<p class="tech">React, TypeScript, Three.js, Zustand, Zod, Node.js</p>
+					<p class="links">
+						<button type="button" class="button" data-try="smarthome">Turn on every light</button>
+						<span class="note">Private code, shown with an invented flat</span>
+					</p>
+				</div>
+			</section>
+
 			<section class="scene" id="imax-seats" data-view="imax">
 				<div class="text">
 					<h2 tabindex="-1">imax-seats</h2>
@@ -154,36 +192,6 @@
 					<p class="links">
 						<button type="button" class="button" data-try="imax">Publish new showtimes</button>
 						<a href="https://github.com/xD33m/imax-seats">Source on GitHub</a>
-					</p>
-				</div>
-			</section>
-
-			<section class="scene" id="westwing-notif" data-view="westwing">
-				<div class="text">
-					<h2 tabindex="-1">westwing-notif</h2>
-					<p>
-						Price intelligence, engineered to the last megabyte. One static Go binary watches the shop around the clock and pushes
-						an alert the moment a price drops, from a 7 MB image and about 5 MB of memory.
-					</p>
-					<p class="tech">Go, Docker from scratch, ntfy</p>
-					<p class="links">
-						<button type="button" class="button" data-try="westwing">Drop the price</button>
-						<a href="https://github.com/xD33m/westwing-notif">Source on GitHub</a>
-					</p>
-				</div>
-			</section>
-
-			<section class="scene" id="floating-twitch-chat" data-view="chat">
-				<div class="text">
-					<h2 tabindex="-1">Floating Twitch Chat</h2>
-					<p>
-						The feature Twitch left out: live chat floating over the fullscreen stream. It renders messages in real time with
-						emotes from four providers, needs no login and asks for a single permission.
-					</p>
-					<p class="tech">JavaScript, React, Manifest V3, Twitch IRC</p>
-					<p class="links">
-						<button type="button" class="button" data-try="chat">Send a message</button>
-						<a href="https://github.com/xD33m/floating_twitch_chat">Source on GitHub</a>
 					</p>
 				</div>
 			</section>
@@ -220,6 +228,14 @@
 				<div class="text">
 					<h2 tabindex="-1">More builds</h2>
 					<ul class="parts">
+						<li>
+							<a href="https://github.com/xD33m/westwing-notif">westwing-notif</a>
+							<span>Price alerts from one static Go binary in a 7 MB image</span>
+						</li>
+						<li>
+							<a href="https://github.com/xD33m/floating_twitch_chat">Floating Twitch Chat</a>
+							<span>Live chat over the fullscreen stream, with emotes from four providers</span>
+						</li>
 						<li>
 							<a href="https://github.com/xD33m/gh-release-notifier">gh-release-notifier</a>
 							<span>Dashboard that sends new GitHub releases to Telegram and Discord</span>

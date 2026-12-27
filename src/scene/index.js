@@ -23,8 +23,8 @@ const VIEWS = {
 	jobs: { from: [26, 56, 34], to: [38, 3, -7], size: [70, 30], side: 0.2 },
 	homelab: { from: [50, 42, 106], to: [54, 6, 38], size: [62, 44], side: 0.2 },
 	imax: { from: [-22, 36, 94], to: [-1, 8, 42], size: [48, 34], side: 0.2 },
-	westwing: { from: [-34, 30, 98], to: [-51, 7, 43], size: [50, 34], side: 0.2 },
-	chat: { from: [-104, 25, 55], to: [-82, 9, -2], size: [48, 34], side: 0.2 },
+	smarthome: { from: [-40, 60, 93], to: [-52, 3, 43], size: [48, 36], side: 0.2 },
+	finance: { from: [-103, 44, 52], to: [-83, 7, -1], size: [47, 36], side: 0.2 },
 	stack: { from: [3, 40, -14], to: [-39, 1, -52], size: [52, 36], side: 0.16 },
 	more: { from: [-58, 92, -10], to: [-60, 0, -34], size: [70, 50], side: 0 },
 	contact: { from: [-19, 47, 38], to: [-28, 3, -4], size: [42, 40], side: 0.17 },
@@ -36,8 +36,8 @@ const AREAS = {
 	jobs: [0, 76, -18, 7],
 	homelab: [26, 81, 18, 64],
 	imax: [-24, 22, 23, 64],
-	westwing: [-76, -29, 25, 62],
-	chat: [-105, -60, -18, 19],
+	smarthome: [-76, -29, 25, 62],
+	finance: [-105, -61, -20, 20],
 };
 
 /** Zooming out of a section past this share of the overview distance leaves it. */
