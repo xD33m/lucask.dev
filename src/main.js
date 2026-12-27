@@ -273,6 +273,16 @@ async function start() {
 		return;
 	}
 
+	if (query.has('stats')) {
+		// how the scene runs on this device, for a look at phones without tools
+		const box = document.body.appendChild(document.createElement('output'));
+		box.className = 'stats';
+		setInterval(() => {
+			const { level, ms, ratio, sharp } = made.quality;
+			box.textContent = `step ${level}, ${Math.round(ms)} ms, ${ratio.toFixed(2)} of ${devicePixelRatio.toFixed(2)}${sharp ? ', sharp' : ''}`;
+		}, 500);
+	}
+
 	let before = performance.now();
 	let id = 0;
 	const giveUp = () => {

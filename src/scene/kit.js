@@ -143,9 +143,14 @@ export function mesh(geometry, mat, x = 0, y = 0, z = 0) {
 	return m;
 }
 
+/** Phones get rounded shapes from fewer pieces. The difference is smaller than a pixel there, and the work halves. */
+let fine = true;
+export const setFine = (on) => (fine = on);
+const pieces = (n) => (fine ? n : Math.max(6, Math.ceil(n * 0.45)));
+
 /** A box with rounded edges that stands on y = 0. */
 export function block(w, h, d, radius = 0.3, segments = 3) {
-	return new RoundedBoxGeometry(w, h, d, segments, Math.min(radius, w / 2.01, h / 2.01, d / 2.01)).translate(0, h / 2, 0);
+	return new RoundedBoxGeometry(w, h, d, fine ? segments : 1, Math.min(radius, w / 2.01, h / 2.01, d / 2.01)).translate(0, h / 2, 0);
 }
 
 export function roundedRect(w, h, r, x = -w / 2, y = -h / 2, Type = THREE.Shape) {
@@ -170,8 +175,8 @@ export function extrude(shape, depth, bevel = 0.12, curveSegments = 12) {
 		bevelSize: bevel,
 		bevelOffset: -bevel,
 		bevelThickness: bevel,
-		bevelSegments: 3,
-		curveSegments,
+		bevelSegments: fine ? 3 : 1,
+		curveSegments: fine ? curveSegments : Math.ceil(curveSegments / 3),
 	}).translate(0, 0, bevel);
 }
 
@@ -189,10 +194,10 @@ export function zone(w, h, d, x, y, z, handlers) {
 }
 
 export const lathe = (profile, segments = 64) =>
-	new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), segments);
+	new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), pieces(segments));
 
 export function wire(points, radius = 0.3, segments = 40) {
-	return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), segments, radius, 10);
+	return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), pieces(segments), radius, fine ? 10 : 6);
 }
 
 export const merge = (geometries) =>

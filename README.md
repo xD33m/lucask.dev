@@ -55,4 +55,4 @@ Visitors without WebGL see still pictures, and one is shown while the 3D scene l
 npm run build && npm run posters && npm run build
 ```
 
-`?stills` shows the page without 3D, `?force3d` turns 3D on with a software renderer.
+`?stills` shows the page without 3D, `?force3d` turns 3D on with a software renderer, `?stats` shows the quality step, the frame time and the resolution.
