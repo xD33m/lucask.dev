@@ -47,6 +47,9 @@ const PHONE = [
 	{ ratio: 1.1, shadow: 1024, samples: 4, occlusion: null, blur: false, every: 6 },
 ];
 
+/** The sharpest picture for phones, in pixels per CSS pixel. It is tried while the camera rests, and kept if the phone is fast enough. */
+const FULL = 3;
+
 // Three takes 5 samples per shadow. 16 over a wider disk give the soft edge of a large lamp.
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
 	/shadow = \(\s*texture\( shadowMap[\s\S]*?\) \* 0\.2;/,
@@ -202,11 +205,14 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 	let [width, height] = [1, 1];
 	let level = phone ? 0 : matchMedia('(max-width: 800px)').matches ? 2 : 1;
 	let sharp = false; // a phone on a lower step shows full sharpness while the camera rests
+	let full = false; // the phone has shown that it can draw the sharpest picture all the time
+	let refused = false; // it could not, once things moved
+	let restRatio = FULL;
 	let resting = 0; // seconds since the camera last moved
 
 	function applyQuality() {
 		const { ratio, over = 1, pixels = MAX_PIXELS, shadow, samples, occlusion: ao, blur } = steps[level];
-		renderer.setPixelRatio(Math.min(devicePixelRatio * over, sharp ? steps[0].ratio : ratio, Math.sqrt(pixels / (width * height))));
+		renderer.setPixelRatio(Math.min(devicePixelRatio * over, sharp ? restRatio : full ? FULL : ratio, Math.sqrt(pixels / (width * height))));
 		composer.setSize(width, height, false);
 		if (composer.multisampling !== samples) composer.multisampling = samples;
 		occlusion.enabled = Boolean(ao);
@@ -250,7 +256,7 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 	function frame(time, dt, motion = dt, { fresh, warm } = {}) {
 		rig.update(dt);
 		resting = rig.moving || held ? 0 : resting + dt;
-		const clear = phone && canSharpen && resting > 0.3 && steps[level].ratio < steps[0].ratio;
+		const clear = phone && canSharpen && resting > 0.3 && !full && steps[level].ratio < Math.min(restRatio, devicePixelRatio);
 		if (clear !== sharp) {
 			sharp = clear;
 			applyQuality();
@@ -601,11 +607,21 @@ export async function createScene({ host, tools, stacks, still, progress = () =>
 			forget();
 			if (sharp) {
 				// only the models move now, so a slower picture will do, but not a slide show
-				if (typical > 60) canSharpen = false;
+				if (typical <= 19 && !refused) full = true;
+				else if (typical > 36 && restRatio === FULL) {
+					restRatio = steps[0].ratio;
+					applyQuality();
+				} else if (typical > 60) canSharpen = false;
 				return true;
 			}
 			if (typical < 22) {
 				slow = null;
+				return true;
+			}
+			if (full) {
+				full = false;
+				refused = true;
+				applyQuality();
 				return true;
 			}
 			if (patience > 0) {
