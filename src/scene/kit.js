@@ -250,7 +250,7 @@ export function movingDisplay(functions, body, uniforms, power = 1, extra) {
 				'#include <common>',
 				`#include <common>
 				varying vec2 vPicture;
-				${Object.keys(uniforms).map((u) => `uniform float ${u};`).join('\n')}
+				${Object.entries(uniforms).map(([u, { value }]) => `uniform ${value?.isTexture ? 'sampler2D' : 'float'} ${u};`).join('\n')}
 				${functions}`,
 			)
 			.replace(
