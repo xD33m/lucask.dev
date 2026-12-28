@@ -24,7 +24,7 @@
 		</header>
 		<main>
 			<h1>Privacy Policy</h1>
-			<p>Last updated: December 27, 2026</p>
+			<p>Last updated: December 28, 2026</p>
 			<p>This policy covers Watchtime Tracker, the browser extension and the app for Android phones and Android TV, and the websites lucask.dev and watchtime.lucask.dev.</p>
 			<h2>In short</h2>
 			<ul>
@@ -49,13 +49,15 @@
 			<h3>With an account</h3>
 			<p>If you sign in, your e-mail address and your watch time per day and per channel are stored in Google Firebase, so you see it in all your browsers and in the Android app. With it, the extension stores a random id of the installation. If you sign in with Google, Firebase can also receive the name and the profile picture of your Google account. Titles of what you watched are not uploaded. The data is transferred encrypted.</p>
 			<h3>How the data is used</h3>
-			<p>We use this data only to show you your statistics. We do not sell it, do not use it for ads and do not give it to anyone except Google Firebase, which stores it for us. Versions before 3.1.0 are an exception: if you agreed, they also send usage events with an id of your account or browser to Google Analytics, see <a href="#google-analytics">Google Analytics</a>. From version 3.1.0, the use of information received from Google APIs and from the browser complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
+			<p>We use this data only to show you your statistics and, if you take part, for the <a href="#comparison">comparison with other users</a>. We do not sell it, do not use it for ads and do not give it to anyone except Google Firebase, which stores it for us. Versions before 3.1.0 are an exception: if you agreed, they also send usage events with an id of your account or browser to Google Analytics, see <a href="#google-analytics">Google Analytics</a>. From version 3.1.0, the use of information received from Google APIs and from the browser complies with the <a href="https://developer.chrome.com/docs/webstore/program-policies/limited-use">Chrome Web Store User Data Policy</a>, including the Limited Use requirements.</p>
+			<h3>Comparison with other users</h3>
+			<p>From the versions after 3.1.1. See <a href="#comparison">Comparison with other users</a>.</p>
 			<h3>Reports that counting is broken</h3>
 			<p>See <a href="#google-analytics">Google Analytics</a>.</p>
 			<h3>Supporters</h3>
 			<p>If you support us on Buy Me a Coffee, the extension&#x27;s Support tab shows everyone the name you entered there, the number of coffees, the date, and your message unless you made it private. If you support us monthly, your name, your membership level and the date your support began are public too. To have the entry removed, write to us.</p>
 			<h3>Deleting your data</h3>
-			<p>In the extension: Settings, &quot;Delete all my data&quot;. This deletes your account and the watch time stored with it. From version 3.1.0, the extension first asks you to confirm with your password or your Google account. In older versions, sign out and sign in again first if you signed in more than a few minutes ago. Without an account, removing the extension deletes all its data from your browser. See also <a href="/delete-account">lucask.dev/delete-account</a>.</p>
+			<p>In the extension: Settings, &quot;Delete all my data&quot;. This deletes your account and the watch time stored with it. From version 3.1.0, the extension first asks you to confirm with your password or your Google account. In older versions, sign out and sign in again first if you signed in more than a few minutes ago. From the versions after 3.1.1, your entry in the <a href="#comparison">comparison with other users</a> is deleted too, if you take part. Without an account, removing the extension deletes all its data from your browser. See also <a href="/delete-account">lucask.dev/delete-account</a>.</p>
 			</section>
 			<section id="android">
 			<h2>Watchtime Tracker for Android</h2>
@@ -80,9 +82,9 @@
 			</section>
 			<section id="comparison">
 			<h2>Comparison with other users (optional, off by default)</h2>
-			<p>In the Android app, on phones and on Android TV, you can compare your watch time with other people. This needs an account and an app version after 1.0.1. Nothing is sent before you agree in the app and confirm that you are at least 16 years old. There are two exceptions, which only send proof of your sign-in: when you report a pseudonym, and when you delete your account, because the app then asks our server to delete an entry you might have.</p>
+			<p>In the Android app (on phones and on Android TV, versions after 1.0.1) and in the browser extension (versions after 3.1.1), you can compare your watch time with other people. This needs an account. Nothing is sent before you agree in the app or the extension and confirm that you are at least 16 years old. There are two exceptions, which only send proof of your sign-in: when you report a pseudonym, and when you delete your account, because the app or the extension then asks our server to delete an entry you might have.</p>
 			<h3>What is sent and stored</h3>
-			<p>If you take part, the app sends a summary to our own server in Germany, about once a day: your totals, habits and badges for the last week, the last month and all time, and up to 500 of the channels you watched most that month, with their watch time. The summary covers everything that is synced with your account, including the watch time from your browsers. Titles of what you watched are not part of it. To check that the summary comes from your account, the app also sends proof of your sign-in, which contains your account id and e-mail address and, if you signed in with Google, your name and the address of your profile picture. The server checks it and does not store it.</p>
+			<p>If you take part, the app and the extension send a summary to our own server in Germany, about once a day: your totals, habits and badges for the last week, the last month and all time, and up to 500 of the channels you watched most that month, with their watch time. The summary covers everything that is synced with your account, including the watch time from your browsers. Titles of what you watched are not part of it. To check that the summary comes from your account, they also send proof of your sign-in, which contains your account id and e-mail address and, if you signed in with Google, your name and the address of your profile picture. The server checks it and does not store it.</p>
 			<p>Your entry is stored under a code calculated from your account id, with your pseudonym if you chose one, the date of your consent and your last summary. Your synced data in Google Firebase also notes that your account takes part, so that all your devices can keep the entry up to date.</p>
 			<h3>What others can see</h3>
 			<ul>
@@ -92,7 +94,7 @@
 			</ul>
 			<p>If someone reports a pseudonym, we look at it and can hide it. We store the report under a code calculated from the account of the person who reported it.</p>
 			<h3>Stopping</h3>
-			<p>You can stop at any time in the app, under &quot;Compare with others&quot;. Your entry is then deleted at once, and from our backup copies after 3 days. If you delete your account in the app, your entry is deleted with it. If your devices send no summary for 60 days, the entry is deleted too. That is also what happens if our server cannot be reached while you delete your account, or if you delete it in a version of the browser extension or the app that does not have the comparison. To have the entry deleted sooner, stop in the app first or write to us.</p>
+			<p>You can stop at any time in the app or the extension, under &quot;Compare with others&quot;. Your entry is then deleted at once, and from our backup copies after 3 days. If you delete your account there, your entry is deleted with it. If your devices send no summary for 60 days, the entry is deleted too. That is also what happens if our server cannot be reached while you delete your account, or if you delete it in a version of the browser extension or the app that does not have the comparison. To have the entry deleted sooner, stop first or write to us.</p>
 			</section>
 			<section id="google-analytics">
 			<h2>Google Analytics</h2>
