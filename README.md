@@ -32,18 +32,9 @@ The names of the homelab containers and of the header pins come from the lists i
 
 ## Hosting
 
-The site runs in my [homelab](https://github.com/xD33m/homelab), behind a Cloudflare Tunnel and Traefik. Every push to `master` builds, tests and publishes `ghcr.io/xd33m/lucask.dev` for amd64 and arm64.
+The site runs on a small server at Oracle, behind a Cloudflare Tunnel and Caddy. My [homelab](https://github.com/xD33m/homelab) runs the same image as the way back. Every push to `master` builds, tests and publishes `ghcr.io/xd33m/lucask.dev` for amd64 and arm64, and both servers start it within a few minutes.
 
-On the server, `compose.yaml` lies in `raspberry-docker-files/lucask-website/docker-compose.yml`. Update:
-
-```sh
-docker compose pull && docker compose up -d
-```
-
-What the domain needs, already set up:
-
-- `lucask.dev` is a public hostname of the tunnel, with the same settings as `*.lucask.dev`. The wildcard does not cover the bare domain.
-- The DNS record of `lucask.dev` is a proxied CNAME to the tunnel, set by hand. **Do not use a `Host()` rule for it in `compose.yaml`:** cloudflare-companion would then rewrite every record of that name, including MX and SPF, and mail would stop arriving.
+The DNS record of `lucask.dev` is a proxied CNAME to the tunnel of the server that answers, set by hand. Never let a program manage the records of this name: MX and SPF belong to it as well, and without them no mail arrives.
 
 To go back to Firebase Hosting, turn that CNAME into an A record to `199.36.158.100`, not proxied. The cloud functions in `functions/` stay on Firebase.
 
