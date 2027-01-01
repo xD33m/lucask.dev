@@ -42,5 +42,7 @@ jobs:
           tags: |
             ghcr.io/xd33m/lucask.dev:latest
             ghcr.io/xd33m/lucask.dev:${{ github.sha }}
+          # Otherwise the base image's own commit stays in there
+          labels: org.opencontainers.image.revision=${{ github.sha }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
