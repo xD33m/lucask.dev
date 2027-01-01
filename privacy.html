@@ -24,12 +24,12 @@
 		</header>
 		<main>
 			<h1>Privacy Policy</h1>
-			<p>Last updated: December 31, 2026</p>
+			<p>Last updated: January 1, 2027</p>
 			<p>This policy covers Watchtime Tracker, the browser extension and the app for Android phones and Android TV, and the websites lucask.dev and watchtime.lucask.dev.</p>
 			<h2>In short</h2>
 			<ul>
 			<li>Watchtime Tracker counts how long you watch, and shows it only to you, unless you choose to compare yourself with others.</li>
-			<li>Without an account, your watch time stays on your device. The Android app only looks up channel names to show their pictures.</li>
+			<li>Without an account, your watch time stays on your device. Only channel names are looked up, to show the channels&#x27; pictures: in the Android app, and from version 3.4.0 in the recaps of the extension.</li>
 			<li>With an account, it is stored in Google Firebase, so you see it on all your devices.</li>
 			<li>If you take part in the comparison with other users, a summary of your watch time is stored on our own server in Germany. It is off until you agree.</li>
 			<li>There are no ads, and we do not sell your data.</li>
@@ -43,6 +43,7 @@
 			<h3>What the extension reads</h3>
 			<p>On youtube.com and twitch.tv, the extension reads which video or stream is playing: its channel, its length, and whether it is playing. From version 3.1.0 it does the same on kick.com, but only if you turn Kick on and allow access.</p>
 			<p>From version 3.1.0 the extension also reads which account is signed in on youtube.com, so that you can exclude it from counting. It keeps a code calculated from the account&#x27;s id, and the address of its profile picture, in your browser, also if you exclude no account. Neither is uploaded.</p>
+			<p id="extension-channel-pictures">From version 3.4.0, when you open a recap of a month or a year, the extension looks up the names of the channels in it on youtube.com and twitch.tv to show their pictures, and on kick.com if you allowed access to it. It does this without your account, without cookies and without any other data about you. Like every web server, these sites and the servers their pictures are on see your IP address. The pictures are kept in your browser. You can switch this off in Settings, &quot;Show channel pictures in recaps&quot;.</p>
 			<h3>What stays in your browser</h3>
 			<p>The extension stores your watch time per day and per channel in your browser. If you continue as a guest, it is not uploaded. A guest only gets a random user id from Google Firebase, without a name or an e-mail address. The extension also loads the list of supporters and news about the Android app from Firebase, so Google sees your IP address.</p>
 			<p>If you use the sync of your browser, the browser copies a few small entries of the extension to your other browsers through its maker, for example Google or Mozilla: the id of your account or guest, your answer about reports, and whether you have seen the note about the Android app. Your watch time is not among them.</p>
